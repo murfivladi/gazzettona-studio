@@ -75,6 +75,8 @@ public sealed class Block
     public string? ImagePrompt { get; set; }
     /// <summary>Ширина в колонках: 1–3.</summary>
     public int Span { get; set; } = 1;
+    /// <summary>Игра в блоке (кроссворд, судоку или ответы к прошлому выпуску).</summary>
+    public GameData? Game { get; set; }
 
     public LocalizedText Field(string field) => field switch
     {

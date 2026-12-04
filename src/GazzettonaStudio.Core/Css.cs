@@ -33,6 +33,24 @@ body{background:#E7E9EC;padding:20px 0 48px;-webkit-print-color-adjust:exact;pri
 .block.warn-overflow{box-shadow:inset 0 -4px 0 #C77700;background-color:rgba(253,231,199,.55)}
 .block.warn-empty{outline:1px dashed #C77700;outline-offset:1mm}
 .block.selected.warn-empty{outline:2px solid #2B6CDB}
+.xw{display:grid;width:100%;border:1.5px solid var(--ink);margin:1mm 0;background:#fff}
+.xw i{position:relative;aspect-ratio:1;border:.4px solid var(--ink);font-style:normal}
+.xw i.b{background:var(--ink)}
+.xw .n{position:absolute;top:.2mm;left:.4mm;font:600 5pt/1 Inter,sans-serif;color:#111}
+.xw .l{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 7pt/1 Inter,sans-serif;color:#111}
+.clues{font-size:7.5pt;line-height:1.3;column-count:2;column-gap:4mm}
+.clues b{display:block;margin:1mm 0 .5mm;font-size:8pt}
+.clues span{display:block;break-inside:avoid}
+.sdk{display:grid;grid-template-columns:repeat(9,1fr);width:100%;max-width:64mm;margin:1mm auto;border:2px solid var(--ink);background:#fff}
+.sdk i{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:.4px solid #999;font:600 9pt/1 Inter,sans-serif;color:#111;font-style:normal}
+.sdk i.r{border-right:1.5px solid var(--ink)}
+.sdk i.d{border-bottom:1.5px solid var(--ink)}
+.answers .ans-title{font-size:8pt;font-weight:700;margin-top:1.5mm}
+.answers .xw{max-width:70mm}
+.answers .xw .n{display:none}
+.answers .xw .l{font-size:5.5pt}
+.answers .sdk{max-width:40mm}
+.answers .sdk i{font-size:6pt}
 @media print{
  body{background:none;padding:0}
  .page{margin:0;box-shadow:none;break-after:page}

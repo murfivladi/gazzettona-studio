@@ -80,6 +80,8 @@ public static class Renderer
 
         Field(sb, "h2", "headline", block.Headline.Get(lang), o, lang == Lang.Ru ? "Заголовок" : "Titolo");
 
+        if (block.Game != null) RenderGame(sb, block.Game, lang, answersMode: false);
+
         var body = block.Body.Get(lang);
         if (o.Editable || !string.IsNullOrWhiteSpace(body))
         {
@@ -93,6 +95,80 @@ public static class Renderer
             sb.Append("</div>");
         }
         sb.Append("</article>");
+    }
+
+    // ───────────── Игры ─────────────
+
+    private static void RenderGame(StringBuilder sb, GameData game, string lang, bool answersMode)
+    {
+        bool ru = lang == Lang.Ru;
+        switch (game.Kind)
+        {
+            case GameKinds.Crossword when game.Crossword(lang) is { Entries.Count: > 0 } xw:
+                RenderCrossword(sb, xw, lang, withLetters: answersMode);
+                if (!answersMode) RenderClues(sb, xw, lang);
+                break;
+
+            case GameKinds.Sudoku when game.Sudoku != null:
+                RenderSudoku(sb, answersMode ? game.Sudoku.Solution : game.Sudoku.Puzzle);
+                break;
+
+            case GameKinds.Answers when game.Answers != null:
+                sb.Append("<div class=\"answers\">");
+                foreach (var g in game.Answers)
+                {
+                    var title = g.Kind == GameKinds.Crossword ? (ru ? "Кроссворд" : "Cruciverba") : (ru ? "Судоку" : "Sudoku");
+                    sb.Append("<div class=\"ans-title\">").Append(E(title)).Append("</div>");
+                    RenderGame(sb, g, lang, answersMode: true);
+                }
+                sb.Append("</div>");
+                break;
+        }
+    }
+
+    private static void RenderCrossword(StringBuilder sb, CrosswordData xw, string lang, bool withLetters)
+    {
+        var grid = xw.Grid();
+        var numbers = xw.Entries.GroupBy(e => (e.Row, e.Col)).ToDictionary(g => g.Key, g => g.First().Number);
+        sb.Append("<div class=\"xw\" style=\"grid-template-columns:repeat(").Append(xw.Cols).Append(",1fr)\">");
+        for (int r = 0; r < xw.Rows; r++)
+        for (int c = 0; c < xw.Cols; c++)
+        {
+            if (grid[r, c] == '\0') { sb.Append("<i class=\"b\"></i>"); continue; }
+            sb.Append("<i>");
+            if (numbers.TryGetValue((r, c), out var n)) sb.Append("<span class=\"n\">").Append(n).Append("</span>");
+            if (withLetters) sb.Append("<span class=\"l\">").Append(E(grid[r, c].ToString())).Append("</span>");
+            sb.Append("</i>");
+        }
+        sb.Append("</div>");
+    }
+
+    private static void RenderClues(StringBuilder sb, CrosswordData xw, string lang)
+    {
+        bool ru = lang == Lang.Ru;
+        sb.Append("<div class=\"clues\">");
+        foreach (var across in new[] { true, false })
+        {
+            sb.Append("<b>").Append(across ? (ru ? "По горизонтали" : "Orizzontali") : (ru ? "По вертикали" : "Verticali")).Append("</b>");
+            foreach (var e in xw.Entries.Where(e => e.Across == across).OrderBy(e => e.Number))
+                sb.Append("<span>").Append(e.Number).Append(". ").Append(E(e.Clue)).Append(" (").Append(e.Answer.Length).Append(")</span>");
+        }
+        sb.Append("</div>");
+    }
+
+    private static void RenderSudoku(StringBuilder sb, string digits)
+    {
+        if (digits.Length != 81) return;
+        sb.Append("<div class=\"sdk\">");
+        for (int i = 0; i < 81; i++)
+        {
+            int r = i / 9, c = i % 9;
+            var cls = (c is 2 or 5 ? "r" : "") + (r is 2 or 5 ? " d" : "");
+            sb.Append("<i class=\"").Append(cls.Trim()).Append("\">");
+            if (digits[i] != '0') sb.Append(digits[i]);
+            sb.Append("</i>");
+        }
+        sb.Append("</div>");
     }
 
     private static void Field(StringBuilder sb, string tag, string field, string text, RenderOptions o, string placeholder)

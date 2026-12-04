@@ -96,13 +96,21 @@ public sealed class IssueStore
     public Issue CreateNew()
     {
         var issue = IssueFactory.CreateDefault(NextNumber());
+        GameAnswers.AppendFromPrevious(issue, Previous(issue.Number));
         Save(issue);
         return issue;
     }
 
+    /// <summary>Последний выпуск с номером меньше заданного.</summary>
+    public Issue? Previous(int number) =>
+        LoadAll().Where(i => i.Number < number).OrderByDescending(i => i.Number).FirstOrDefault();
+
+    public string RedazioneFolder => Path.Combine(Root, "_redazione");
+
     public Issue Duplicate(Issue source)
     {
         var copy = IssueFactory.DuplicateAsBase(source, NextNumber());
+        GameAnswers.AppendFromPrevious(copy, Previous(copy.Number));
         var srcImages = ImagesFolder(source);
         if (Directory.Exists(srcImages))
         {

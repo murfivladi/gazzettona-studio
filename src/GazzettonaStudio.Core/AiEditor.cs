@@ -25,7 +25,13 @@ public sealed class PolzaChatModel : IChatModel
 public sealed class AiEditor
 {
     private readonly IChatModel _model;
-    public AiEditor(IChatModel model) => _model = model;
+    private readonly EditorialContext _ctx;
+
+    public AiEditor(IChatModel model, EditorialContext? context = null)
+    {
+        _model = model;
+        _ctx = context ?? EditorialContext.Empty;
+    }
 
     public Task<BlockDraft> WriteAsync(Issue issue, Block block, string lang, string topic, CancellationToken ct = default) =>
         AskAsync(issue, block, lang,
@@ -48,7 +54,7 @@ public sealed class AiEditor
     {
         var messages = new List<ChatMessage>
         {
-            new("system", SystemPrompt(issue, lang) +
+            new("system", SystemPrompt(issue, lang, _ctx) +
                 "\nТы арт-директор газеты. Опиши одну иллюстрацию к материалу: одна фраза на АНГЛИЙСКОМ, до 40 слов, " +
                 "что изображено и композиция. Без текста и надписей на картинке. Ответь только этой фразой."),
             new("user", $"Рубрика: {Rubrics.Get(block.Rubric).NameRu}\nЗаголовок: {block.Headline.Get(lang)}\nТекст: {block.Body.Get(lang)}")
@@ -125,7 +131,7 @@ public sealed class AiEditor
         };
         var messages = new List<ChatMessage>
         {
-            new("system", SystemPrompt(issue, lang) +
+            new("system", SystemPrompt(issue, lang, _ctx) +
                 $"\nРубрика: {rubric.NameRu}. Тон рубрики: {rubric.Tone}. " + JsonInstruction),
             new("user",
                 $"Текущий материал блока (может быть пустым):\n{current.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })}\n\nЗадание: {task}")
@@ -134,12 +140,84 @@ public sealed class AiEditor
         return ParseDraft(reply);
     }
 
-    public static string SystemPrompt(Issue issue, string lang) =>
-        "Ты редактор и автор семейной юмористической газеты «La Gazzettona di Vladone», " +
-        $"которая выходит в городе {issue.City} (Сицилия). Номер выпуска: {issue.Number}, дата: {Renderer.FormatDate(issue.Date, Lang.Ru)}. " +
-        $"Пиши на языке: {Lang.Name(lang)}. Пиши живо и смешно, но по-доброму. " +
-        "Не выдумывай реальных новостей о реальных публичных людях. " +
-        "Абзацы в тексте разделяй пустой строкой.";
+    public static string SystemPrompt(Issue issue, string lang, EditorialContext? ctx = null)
+    {
+        var text = "Ты редактор и автор семейной юмористической газеты «La Gazzettona di Vladone», " +
+            $"которая выходит в городе {issue.City} (Сицилия). Номер выпуска: {issue.Number}, дата: {Renderer.FormatDate(issue.Date, Lang.Ru)}. " +
+            $"Пиши на языке: {Lang.Name(lang)}. Пиши живо и смешно, но по-доброму. " +
+            "Не выдумывай реальных новостей о реальных публичных людях. " +
+            "Абзацы в тексте разделяй пустой строкой.";
+        var memory = ctx?.ToPromptText();
+        return string.IsNullOrEmpty(memory) ? text : text + "\n\n" + memory;
+    }
+
+    /// <summary>Гороскоп: по 12 знакам или персональный для персонажей редакции.</summary>
+    public Task<BlockDraft> HoroscopeAsync(Issue issue, Block block, string lang, bool personal, CancellationToken ct = default)
+    {
+        string task;
+        var people = _ctx.Personas.Where(p => !string.IsNullOrWhiteSpace(p.Name)).ToList();
+        if (personal && people.Count > 0)
+        {
+            var list = string.Join("; ", people.Select(p =>
+                p.ZodiacRu is { } z ? $"{p.Name} ({z})" : p.Name));
+            task = $"Напиши персональный шуточный гороскоп на этот выпуск для каждого: {list}. " +
+                   "Учитывай их характер и сквозные шутки. Каждому 1–2 предложения, каждый — отдельным абзацем, " +
+                   "абзац начинается с имени и тире.";
+        }
+        else
+        {
+            task = "Напиши шуточный гороскоп на этот выпуск для всех 12 знаков зодиака. " +
+                   "Каждому знаку одно короткое предложение, каждый знак — отдельным абзацем, абзац начинается с названия знака и тире. " +
+                   "Можно намекать на персонажей редакции и местные события.";
+        }
+        return AskAsync(issue, block, lang, task, ct);
+    }
+
+    /// <summary>Слова и подсказки для кроссворда на одном языке.</summary>
+    public async Task<(string Title, List<(string Answer, string Clue)> Words)> CrosswordWordsAsync(
+        Issue issue, string lang, string theme, CancellationToken ct = default)
+    {
+        var messages = new List<ChatMessage>
+        {
+            new("system", SystemPrompt(issue, lang, _ctx) +
+                "\nСоставь слова для газетного кроссворда. Нужно 18 слов: только одиночные нарицательные или имена без пробелов и дефисов, " +
+                "длиной от 3 до 10 букв, на языке выпуска. Подсказки короткие (до 8 слов), остроумные, на языке выпуска. " +
+                "Хорошо, если слова разной длины и в них много общих букв. " +
+                "Ответь ТОЛЬКО JSON: {\"title\":\"название кроссворда\",\"words\":[{\"answer\":\"…\",\"clue\":\"…\"}]}"),
+            new("user", string.IsNullOrWhiteSpace(theme) ? "Тема — этот выпуск газеты и жизнь в Таормине." : $"Тема кроссворда: {theme}")
+        };
+        var reply = await _model.CompleteAsync(messages, ct).ConfigureAwait(false);
+        var obj = ParseObject(reply);
+        var words = new List<(string, string)>();
+        if (obj?["words"] is JsonArray arr)
+            foreach (var w in arr.OfType<JsonObject>())
+                if (Str(w, "answer") is { } a && Str(w, "clue") is { } c) words.Add((a, c));
+        return (obj == null ? "" : Str(obj, "title") ?? "", words);
+    }
+
+    /// <summary>Краткий пересказ выпуска и сквозные шутки — для памяти редакции.</summary>
+    public async Task<(string Summary, List<string> Notes)> SummarizeAsync(Issue issue, string lang, CancellationToken ct = default)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var b in issue.AllBlocks.Where(b => !b.IsEmpty(lang)))
+            sb.AppendLine($"[{b.Kicker.Get(lang)}] {b.Headline.Get(lang)}: {Trim(b.Body.Get(lang), 600)}");
+        var messages = new List<ChatMessage>
+        {
+            new("system",
+                "Ты ведёшь архив семейной газеты «La Gazzettona di Vladone». Перескажи выпуск в 2–3 предложениях по-русски: " +
+                "главные темы, герои, шутки. Затем выпиши до 5 сквозных шуток или сюжетов, которые стоит продолжать в следующих номерах " +
+                "(каждый — короткая фраза по-русски). Ответь ТОЛЬКО JSON: {\"summary\":\"…\",\"notes\":[\"…\"]}"),
+            new("user", $"Выпуск № {issue.Number} от {issue.Date:dd.MM.yyyy}:\n{sb}")
+        };
+        var reply = await _model.CompleteAsync(messages, ct).ConfigureAwait(false);
+        var obj = ParseObject(reply);
+        var notes = obj?["notes"] is JsonArray n
+            ? n.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var t) ? t : null).Where(t => !string.IsNullOrWhiteSpace(t)).Cast<string>().ToList()
+            : new List<string>();
+        return (obj == null ? reply.Trim() : Str(obj, "summary") ?? "", notes);
+    }
+
+    private static string Trim(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 
     private const string JsonInstruction =
         "Ответь ТОЛЬКО JSON-объектом без пояснений и без markdown, ключи: " +

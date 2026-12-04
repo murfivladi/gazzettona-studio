@@ -113,7 +113,8 @@ public static class IssueFactory
             var np = new Page { ThemeId = p.ThemeId };
             foreach (var b in p.Blocks)
             {
-                np.Blocks.Add(b.CloneBlock()); // картинки копирует IssueStore.Duplicate
+                if (b.Game?.Kind == GameKinds.Answers) continue; // ответы к старым играм не повторяем
+                np.Blocks.Add(b.CloneBlock()); // картинки копирует IssueStore.Duplicate; игры — новые
             }
             issue.Pages.Add(np);
         }

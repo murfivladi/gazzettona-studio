@@ -53,7 +53,13 @@ public sealed class IssuePlan
 public sealed class WizardEngine
 {
     private readonly IChatModel _model;
-    public WizardEngine(IChatModel model) => _model = model;
+    private readonly EditorialContext _ctx;
+
+    public WizardEngine(IChatModel model, EditorialContext? context = null)
+    {
+        _model = model;
+        _ctx = context ?? EditorialContext.Empty;
+    }
 
     public async Task<IReadOnlyList<WizardQuestion>> QuestionsAsync(WizardContext ctx, CancellationToken ct = default)
     {
@@ -65,9 +71,10 @@ public sealed class WizardEngine
                 "Готовится новый выпуск. Задай автору от 6 до 10 вопросов, чтобы понять, о чём писать: главная тема, " +
                 "события и люди, над чем пошутить, какие рубрики нужны, сколько страниц, особый повод. " +
                 "Вопросы должны опираться на идею и контекст выпуска, без общих мест. " +
+                "Если в контексте есть персонажи и сквозные сюжеты редакции — спрашивай и про них. " +
                 $"Пиши вопросы на {lang} языке. К каждому вопросу дай 2–5 коротких вариантов ответа. " +
                 "Ответь ТОЛЬКО JSON: {\"questions\":[{\"text\":\"…\",\"options\":[\"…\"],\"multi\":false}]}"),
-            new("user", ContextText(ctx))
+            new("user", ContextText(ctx) + MemoryText())
         };
         var reply = await _model.CompleteAsync(messages, ct).ConfigureAwait(false);
         return ParseQuestions(reply);
@@ -79,7 +86,7 @@ public sealed class WizardEngine
         var messages = new List<ChatMessage>
         {
             new("system",
-                AiEditor.SystemPrompt(new Issue { Number = ctx.Number, Date = ctx.Date, City = ctx.City }, lang) +
+                AiEditor.SystemPrompt(new Issue { Number = ctx.Number, Date = ctx.Date, City = ctx.City }, lang, _ctx) +
                 "\nСобери полный выпуск по ответам автора. Правила:\n" +
                 "- 4–8 страниц, если автор не попросил другое; на странице 2–5 материалов.\n" +
                 "- Первый материал первой страницы — главная тема номера, span 3.\n" +
@@ -97,6 +104,12 @@ public sealed class WizardEngine
         var plan = ParsePlan(reply);
         if (plan.Pages.Count == 0) throw new PolzaException("ИИ не смог собрать план выпуска, попробуйте ещё раз");
         return plan;
+    }
+
+    private string MemoryText()
+    {
+        var text = _ctx.ToPromptText();
+        return string.IsNullOrEmpty(text) ? "" : "\n" + text;
     }
 
     public static string ContextText(WizardContext ctx)
