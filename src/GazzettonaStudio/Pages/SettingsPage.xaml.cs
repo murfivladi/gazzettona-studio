@@ -149,6 +149,12 @@ public sealed partial class SettingsPage : Page
         FolderText.Text = folder.Path;
     }
 
+    private void OpenLog_Click(object sender, RoutedEventArgs e)
+    {
+        AppServices.Log("Log opened from settings");
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", $"\"{AppServices.LogPath}\"") { UseShellExecute = true });
+    }
+
     private void UiLang_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || UiLangBox.SelectedItem is not ComboBoxItem item) return;

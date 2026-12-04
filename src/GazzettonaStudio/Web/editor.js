@@ -106,6 +106,6 @@
   window.gz = { pageRect: pageRect, pageCount: function () { return document.querySelectorAll('.page').length; }, check: check };
 
   var editable = document.body.classList.contains('editable');
-  function ready() { if (editable) check(); post({ type: 'ready', pages: window.gz.pageCount() }); }
+  function ready() { if (editable) check(); post({ type: 'ready', pages: window.gz.pageCount(), w: window.innerWidth, h: window.innerHeight, vis: document.visibilityState }); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ready); else window.addEventListener('load', ready);
 })();

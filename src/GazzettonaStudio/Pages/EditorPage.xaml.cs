@@ -167,7 +167,11 @@ public sealed partial class EditorPage : Page
         if (await Task.WhenAny(init, Task.Delay(TimeSpan.FromSeconds(30))) != init)
             throw new TimeoutException(L.WebViewTimeout);
         await init;
-        AppServices.Log("WebView2 ready");
+        AppServices.Log($"WebView2 ready, control {Web.ActualWidth:0}x{Web.ActualHeight:0}");
+        // встряхиваем отрисовку: на части систем WebView2 остаётся невидимым до первого изменения видимости
+        Web.Visibility = Visibility.Collapsed;
+        await Task.Delay(50);
+        Web.Visibility = Visibility.Visible;
 
         var folder = Store.FolderOf(_issue);
         Directory.CreateDirectory(folder);
@@ -240,6 +244,8 @@ public sealed partial class EditorPage : Page
         switch (Str(msg["type"]))
         {
             case "ready":
+                var diag = $"Page ready: pages={msg["pages"]}, viewport={msg["w"]}x{msg["h"]}, {Str(msg["vis"])}, control={Web.ActualWidth:0}x{Web.ActualHeight:0}, visible={Web.Visibility}";
+                AppServices.Log(diag);
                 _readyTcs?.TrySetResult(true);
                 break;
 

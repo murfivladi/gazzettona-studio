@@ -76,6 +76,9 @@
                         <TextBlock x:Name="RestartText" Text="{x:Bind services:L.RestartHint}" FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{x:Bind services:L.OpenLog}" Click="OpenLog_Click" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

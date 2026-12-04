@@ -37,7 +37,8 @@ public sealed partial class MainWindow : Window
     public void OpenEditor(string issueId)
     {
         SetPaneVisible(false);
-        ContentFrame.Navigate(typeof(EditorPage), issueId, new DrillInNavigationTransitionInfo());
+        // без анимации: WebView2 внутри анимированного перехода может так и остаться невидимым
+        ContentFrame.Navigate(typeof(EditorPage), issueId, new SuppressNavigationTransitionInfo());
     }
 
     public void OpenWizard()

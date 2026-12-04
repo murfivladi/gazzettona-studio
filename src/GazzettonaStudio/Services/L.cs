@@ -144,4 +144,5 @@ public static class L
     public static string WebViewCrashed => T("Встроенный браузер WebView2 упал. Вернитесь в архив и откройте выпуск снова.", "Il browser integrato WebView2 si è chiuso. Torna all'archivio e riapri il numero.");
     public static string SeeLog => T("Подробности в журнале:", "Dettagli nel registro:");
     public static string PageNotReady => T("Полоса не загрузилась за 15 секунд.", "La pagina non si è caricata in 15 secondi.");
+    public static string OpenLog => T("Открыть журнал", "Apri registro");
 }
