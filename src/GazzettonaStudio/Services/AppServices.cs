@@ -61,15 +61,57 @@ public static class AppServices
 
     public static bool HasApiKey => !string.IsNullOrWhiteSpace(LoadApiKey());
 
-    public static PolzaClient? CreatePolza()
+    /// <summary>Сообщение, которое редактор покажет после перехода (например, ошибки мастера).</summary>
+    public static string? PendingMessage { get; set; }
+
+    public static HttpClient Http { get; } = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    /// <param name="onCost">Куда записывать стоимость каждого запроса (обычно — в расход выпуска).</param>
+    public static PolzaClient? CreatePolza(Action<double>? onCost = null)
     {
         var key = LoadApiKey();
-        return string.IsNullOrWhiteSpace(key) ? null : new PolzaClient(key);
+        return string.IsNullOrWhiteSpace(key) ? null : new PolzaClient(key, onCost: onCost);
     }
 
-    public static AiEditor? CreateAi()
+    public static AiEditor? CreateAi(Action<double>? onCost = null)
     {
-        var polza = CreatePolza();
+        var polza = CreatePolza(onCost);
         return polza == null ? null : new AiEditor(new PolzaChatModel(polza, Settings.TextModel));
+    }
+
+    public static WizardEngine? CreateWizard(Action<double>? onCost = null)
+    {
+        var polza = CreatePolza(onCost);
+        return polza == null ? null : new WizardEngine(new PolzaChatModel(polza, Settings.TextModel));
+    }
+
+    /// <summary>Сохраняет картинку из байтов в images/ выпуска, расширение — по сигнатуре файла.</summary>
+    public static string SaveImageBytes(Issue issue, byte[] bytes)
+    {
+        var ext = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50 ? ".png"
+            : bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 ? ".jpg"
+            : bytes.Length > 12 && bytes[8] == 0x57 && bytes[9] == 0x45 ? ".webp"
+            : ".png";
+        var dir = Store.ImagesFolder(issue);
+        Directory.CreateDirectory(dir);
+        var name = $"ai_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid().ToString("N")[..6]}{ext}";
+        File.WriteAllBytes(Path.Combine(dir, name), bytes);
+        return $"images/{name}";
+    }
+
+    /// <summary>Погода на дату выпуска + шутка ИИ (если есть ключ). Ошибки сети не мешают работе.</summary>
+    public static async Task<WeatherInfo?> FetchWeatherAsync(DateTime date, Action<double>? onCost = null)
+    {
+        WeatherInfo? weather;
+        try { weather = await WeatherService.FetchAsync(Http, date); }
+        catch (Exception) { return null; }
+        if (weather == null) return null;
+        var ai = CreateAi(onCost);
+        if (ai != null)
+        {
+            try { weather.Comment = await ai.WeatherCommentAsync(weather); }
+            catch (Exception) { /* без шутки тоже можно */ }
+        }
+        return weather;
     }
 }

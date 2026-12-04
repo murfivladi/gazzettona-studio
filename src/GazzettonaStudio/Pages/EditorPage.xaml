@@ -30,6 +30,7 @@
                 <StackPanel VerticalAlignment="Center" MinWidth="120">
                     <TextBlock x:Name="TitleText" FontWeight="SemiBold" />
                     <TextBlock x:Name="StatusText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="CostText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
 
@@ -46,6 +47,12 @@
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <ProgressRing x:Name="BusyRing" IsActive="False" Width="20" Height="20" />
+                <Button x:Name="WeatherButton" Click="Weather_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE706;" FontSize="14" />
+                        <TextBlock x:Name="WeatherText" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="WarningsButton" Background="{StaticResource GzWarnBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE7BA;" FontSize="14" />
@@ -169,7 +176,16 @@
 
                         <StackPanel x:Name="AiPanel" Spacing="10">
                             <TextBlock Text="{x:Bind services:L.Ai}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBox x:Name="TopicBox" PlaceholderText="{x:Bind services:L.Topic}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="60" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TopicBox" PlaceholderText="{x:Bind services:L.Topic}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="60" />
+                                <ToggleButton x:Name="TopicMic" Grid.Column="1" VerticalAlignment="Top" Width="40" Height="40" Padding="0">
+                                    <FontIcon Glyph="&#xE720;" />
+                                </ToggleButton>
+                            </Grid>
                             <Button Content="{x:Bind services:L.Write}" Click="Write_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" />
                             <Grid ColumnSpacing="6" RowSpacing="6">
                                 <Grid.ColumnDefinitions>
@@ -184,10 +200,35 @@
                                 <Button Grid.Column="1" Content="{x:Bind services:L.NewHeadline}" Click="Headline_Click" HorizontalAlignment="Stretch" />
                                 <Button x:Name="TranslateButton" Grid.Row="1" Grid.ColumnSpan="2" Click="Translate_Click" HorizontalAlignment="Stretch" />
                             </Grid>
+                            <Button x:Name="WeatherFillButton" Content="{x:Bind services:L.WeatherFromForecast}" Click="WeatherFill_Click"
+                                    HorizontalAlignment="Stretch" Visibility="Collapsed" />
+
+                            <TextBlock Text="{x:Bind services:L.AiImage}" FontWeight="SemiBold" Margin="0,6,0,0" />
+                            <TextBox x:Name="ImagePromptBox" PlaceholderText="{x:Bind services:L.ImagePromptPlaceholder}" TextWrapping="Wrap"
+                                     AcceptsReturn="True" MinHeight="56" TextChanged="ImagePromptBox_TextChanged" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Content="{x:Bind services:L.SuggestPrompt}" Click="SuggestPrompt_Click" HorizontalAlignment="Stretch" />
+                                <Button Grid.Column="1" Content="{x:Bind services:L.GenerateImage}" Click="GenerateImage_Click" HorizontalAlignment="Stretch" />
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
 
                             <ItemsControl x:Name="ChatList" />
-                            <TextBox x:Name="ChatBox" PlaceholderText="{x:Bind services:L.ChatPlaceholder}" TextWrapping="Wrap"
-                                     AcceptsReturn="False" KeyDown="ChatBox_KeyDown" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ChatBox" PlaceholderText="{x:Bind services:L.ChatPlaceholder}" TextWrapping="Wrap"
+                                         AcceptsReturn="False" KeyDown="ChatBox_KeyDown" />
+                                <ToggleButton x:Name="ChatMic" Grid.Column="1" VerticalAlignment="Top" Width="40" Height="40" Padding="0">
+                                    <FontIcon Glyph="&#xE720;" />
+                                </ToggleButton>
+                            </Grid>
                             <Button Content="{x:Bind services:L.Send}" Click="Send_Click" HorizontalAlignment="Right" />
                         </StackPanel>
                     </StackPanel>

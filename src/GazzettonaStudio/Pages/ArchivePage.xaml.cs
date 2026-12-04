@@ -34,6 +34,7 @@ public sealed partial class ArchivePage : Page
         base.OnNavigatedTo(e);
         App.MainWindow?.SetPaneVisible(true);
         Reload();
+        LoadBalance();
     }
 
     private void Reload()
@@ -69,10 +70,29 @@ public sealed partial class ArchivePage : Page
         EmptyText.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void NewIssue_Click(object sender, RoutedEventArgs e)
+    private void NewIssue_Click(SplitButton sender, SplitButtonClickEventArgs e) => App.MainWindow?.OpenWizard();
+
+    private void WizardItem_Click(object sender, RoutedEventArgs e) => App.MainWindow?.OpenWizard();
+
+    private void EmptyIssue_Click(object sender, RoutedEventArgs e)
     {
         var issue = AppServices.Store.CreateNew();
         App.MainWindow?.OpenEditor(issue.Id);
+    }
+
+    private async void LoadBalance()
+    {
+        var polza = AppServices.CreatePolza();
+        if (polza == null) { BalanceText.Text = ""; return; }
+        try
+        {
+            var available = await polza.GetBalanceAsync();
+            BalanceText.Text = $"{L.Balance}: {available:0.00} ₽";
+        }
+        catch (Exception)
+        {
+            BalanceText.Text = "";
+        }
     }
 
     private void Issues_ItemClick(object sender, ItemClickEventArgs e)

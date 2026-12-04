@@ -1,6 +1,6 @@
 namespace GazzettonaStudio.Core;
 
-public sealed record RubricInfo(string Id, string NameRu, string NameIt, string KickerIt, string KickerRu, string Tone, int DefaultSpan);
+public sealed record RubricInfo(string Id, string NameRu, string NameIt, string KickerIt, string KickerRu, string Tone, int DefaultSpan, string ImageStyle);
 
 /// <summary>Справочник рубрик газеты.</summary>
 public static class Rubrics
@@ -18,23 +18,23 @@ public static class Rubrics
     public static readonly IReadOnlyList<RubricInfo> All = new List<RubricInfo>
     {
         new(News, "Новости / главная тема", "Notizie", "Cronaca", "Хроника",
-            "ироничный псевдосерьёзный газетный стиль: важным тоном о забавных мелочах", 3),
+            "ироничный псевдосерьёзный газетный стиль: важным тоном о забавных мелочах", 3, "vintage newspaper engraving, black and white cross-hatching"),
         new(Humor, "Юмор и карикатуры", "Umorismo", "Umorismo", "Юмор",
-            "смешной, абсурдный, добрый юмор", 1),
+            "смешной, абсурдный, добрый юмор", 1, "funny cartoon caricature, bold clean ink lines, light watercolor"),
         new(Horoscope, "Гороскоп", "Oroscopo", "L'oroscopo", "Гороскоп",
-            "шуточный и тёплый, короткие предсказания", 1),
+            "шуточный и тёплый, короткие предсказания", 1, "vintage astrological illustration, engraving style, stars and zodiac ornaments"),
         new(Weather, "Погода", "Meteo", "Meteo", "Погода",
-            "короткий прогноз с шуточным комментарием", 1),
+            "короткий прогноз с шуточным комментарием", 1, "retro weather map illustration, sun and clouds over Taormina, playful"),
         new(Games, "Игры", "Giochi", "Giochi", "Игры",
-            "игривый: загадки, викторина, ребус словами", 1),
+            "игривый: загадки, викторина, ребус словами", 1, "playful puzzle illustration, ink drawing"),
         new(Recipe, "Рецепт", "Ricetta", "La ricetta", "Рецепт",
-            "тёплый, домашний, по шагам", 1),
+            "тёплый, домашний, по шагам", 1, "warm watercolor food illustration on paper"),
         new(Tips, "Советы", "Consigli", "Consigli", "Советы",
-            "дружеский, практичный, с лёгкой иронией", 1),
+            "дружеский, практичный, с лёгкой иронией", 1, "simple charming ink illustration"),
         new(Agenda, "Афиша", "Agenda", "Agenda", "Афиша",
-            "бодрый анонс событий", 1),
+            "бодрый анонс событий", 1, "vintage Italian poster illustration"),
         new(Custom, "Своя рубрика", "Rubrica", "Rubrica", "Рубрика",
-            "живой газетный стиль", 1),
+            "живой газетный стиль", 1, "vintage newspaper illustration"),
     };
 
     public static RubricInfo Get(string id) => All.FirstOrDefault(r => r.Id == id) ?? All[^1];

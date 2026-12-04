@@ -12,6 +12,10 @@ public sealed class RenderOptions
     public string IssueBaseUrl { get; init; } = "";
     /// <summary>Адрес папки со скриптом и стилями редактора (https://app.gazzettona/).</summary>
     public string AppBaseUrl { get; init; } = "";
+    /// <summary>Брать уменьшенные копии картинок из _light/ (для лёгкого PDF).</summary>
+    public bool LightImages { get; init; }
+
+    public static string LightImagePath(string imageFile) => "_light/" + imageFile + ".jpg";
 }
 
 /// <summary>Собирает HTML-вёрстку выпуска: страницы A4, шапка, рубрики по сетке темы.</summary>
@@ -71,7 +75,7 @@ public static class Renderer
         if (!string.IsNullOrEmpty(block.ImageFile))
         {
             sb.Append("<figure class=\"img\"><img alt=\"\" src=\"")
-              .Append(E(o.IssueBaseUrl + block.ImageFile)).Append("\"></figure>");
+              .Append(E(o.IssueBaseUrl + (o.LightImages ? RenderOptions.LightImagePath(block.ImageFile) : block.ImageFile))).Append("\"></figure>");
         }
 
         Field(sb, "h2", "headline", block.Headline.Get(lang), o, lang == Lang.Ru ? "Заголовок" : "Titolo");
@@ -111,6 +115,7 @@ public static class Renderer
     {
         var date = FormatDate(issue.Date, lang);
         var label = IssueLabel(issue, lang);
+        var meteo = issue.Weather == null ? null : (lang == Lang.Ru ? "Погода: " : "Meteo: ") + WeatherService.Short(issue.Weather, lang);
         switch (issue.MastheadId)
         {
             case Mastheads.Moderna:
@@ -121,7 +126,9 @@ public static class Renderer
                 IssueField(sb, "motto", issue.Motto.Get(lang), o);
                 sb.Append(" · ");
                 IssueField(sb, "price", issue.Price.Get(lang), o);
-                sb.Append("</div></div></header>");
+                sb.Append("</div>");
+                if (meteo != null) sb.Append("<div class=\"mh-meteo\">").Append(E(meteo)).Append("</div>");
+                sb.Append("</div></header>");
                 break;
 
             case Mastheads.Tabloid:
@@ -133,7 +140,9 @@ public static class Renderer
                 IssueField(sb, "motto", issue.Motto.Get(lang), o);
                 sb.Append("</span><span>");
                 IssueField(sb, "price", issue.Price.Get(lang), o);
-                sb.Append("</span></div></header>");
+                sb.Append("</span>");
+                if (meteo != null) sb.Append("<span class=\"mh-meteo\">").Append(E(meteo)).Append("</span>");
+                sb.Append("</div></header>");
                 break;
 
             default:
@@ -143,7 +152,9 @@ public static class Renderer
                 IssueField(sb, "price", issue.Price.Get(lang), o);
                 sb.Append("</span></div><div class=\"mh-title\">La Gazzettona di Vladone</div><div class=\"mh-rule\"><span>");
                 IssueField(sb, "motto", issue.Motto.Get(lang), o);
-                sb.Append("</span><span>").Append(E(date)).Append("</span></div></header>");
+                sb.Append("</span><span>").Append(E(date)).Append("</span></div>");
+                if (meteo != null) sb.Append("<div class=\"mh-meteo\">").Append(E(meteo)).Append("</div>");
+                sb.Append("</header>");
                 break;
         }
     }

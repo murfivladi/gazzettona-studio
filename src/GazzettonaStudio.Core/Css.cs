@@ -73,5 +73,9 @@ body{background:#E7E9EC;padding:20px 0 48px;-webkit-print-color-adjust:exact;pri
 .mh-tabloid .mh-side{display:flex;flex-direction:column;gap:1mm;font-size:10pt;font-weight:500;line-height:1.15}
 .mh-tabloid .mh-flag{background:#FFD400;padding:.5mm 2mm;align-self:flex-start}
 .mh-tabloid .mh-red{color:#C8102E}
+.mh-meteo{font-size:8pt;font-style:italic}
+.mh-classica .mh-meteo{text-align:center;margin-top:-1mm}
+.mh-moderna .mh-meteo{color:#555;font-style:normal}
+.mh-tabloid .mh-meteo{text-transform:none;font-family:Inter,'Segoe UI',sans-serif;font-size:8.5pt;font-weight:500}
 """;
 }

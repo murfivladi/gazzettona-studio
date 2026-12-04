@@ -41,6 +41,10 @@ public sealed class Issue
     public string City { get; set; } = "Taormina";
     public List<Page> Pages { get; set; } = new();
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
+    /// <summary>Погода в Таормине на дату выпуска (Open-Meteo) и шутка от ИИ.</summary>
+    public WeatherInfo? Weather { get; set; }
+    /// <summary>Сколько рублей Polza потрачено на этот выпуск.</summary>
+    public double SpentRub { get; set; }
 
     [JsonIgnore]
     public IEnumerable<Block> AllBlocks => Pages.SelectMany(p => p.Blocks);
@@ -67,6 +71,8 @@ public sealed class Block
     public LocalizedText Body { get; set; } = new();
     /// <summary>Путь к картинке относительно папки выпуска (images/...).</summary>
     public string? ImageFile { get; set; }
+    /// <summary>Описание картинки для генерации (на английском).</summary>
+    public string? ImagePrompt { get; set; }
     /// <summary>Ширина в колонках: 1–3.</summary>
     public int Span { get; set; } = 1;
 
@@ -88,6 +94,7 @@ public sealed class Block
         Headline = Headline.Clone(),
         Body = Body.Clone(),
         ImageFile = ImageFile,
+        ImagePrompt = ImagePrompt,
         Span = Span
     };
 }

@@ -43,6 +43,54 @@ public sealed class AiEditor
         AskAsync(issue, block, lang,
             "Придумай новый, более яркий заголовок к этому тексту. Текст не меняй: верни только kicker и headline.", ct);
 
+    /// <summary>Описание иллюстрации к материалу (на английском) для модели картинок.</summary>
+    public async Task<string> ImagePromptAsync(Issue issue, Block block, string lang, CancellationToken ct = default)
+    {
+        var messages = new List<ChatMessage>
+        {
+            new("system", SystemPrompt(issue, lang) +
+                "\nТы арт-директор газеты. Опиши одну иллюстрацию к материалу: одна фраза на АНГЛИЙСКОМ, до 40 слов, " +
+                "что изображено и композиция. Без текста и надписей на картинке. Ответь только этой фразой."),
+            new("user", $"Рубрика: {Rubrics.Get(block.Rubric).NameRu}\nЗаголовок: {block.Headline.Get(lang)}\nТекст: {block.Body.Get(lang)}")
+        };
+        var reply = await _model.CompleteAsync(messages, ct).ConfigureAwait(false);
+        return reply.Trim().Trim('"', '«', '»').Trim();
+    }
+
+    /// <summary>Итоговый промпт для модели картинок: описание + стиль рубрики.</summary>
+    public static string FullImagePrompt(Block block, string prompt)
+    {
+        var style = Rubrics.Get(block.Rubric).ImageStyle;
+        var wide = Math.Clamp(block.Span, 1, 3) >= 2 ? "Wide horizontal composition. " : "";
+        return $"{prompt.Trim().TrimEnd('.')}. {wide}Style: {style}. No text, no letters, no captions.";
+    }
+
+    /// <summary>Шуточный комментарий к прогнозу погоды в двух языках.</summary>
+    public async Task<LocalizedText> WeatherCommentAsync(WeatherInfo weather, CancellationToken ct = default)
+    {
+        var messages = new List<ChatMessage>
+        {
+            new("system",
+                "Ты шутник семейной газеты «La Gazzettona di Vladone» из Таормины. " +
+                "Придумай очень короткий (до 8 слов) шуточный совет по погоде. " +
+                "Ответь ТОЛЬКО JSON: {\"it\": \"по-итальянски\", \"ru\": \"тот же смысл по-русски\"}."),
+            new("user", WeatherService.ForPrompt(weather))
+        };
+        var reply = await _model.CompleteAsync(messages, ct).ConfigureAwait(false);
+        var obj = ParseObject(reply);
+        return new LocalizedText(obj == null ? "" : Str(obj, "it") ?? "", obj == null ? "" : Str(obj, "ru") ?? "");
+    }
+
+    /// <summary>Достаёт первый JSON-объект из ответа модели.</summary>
+    public static JsonObject? ParseObject(string reply)
+    {
+        var text = (reply ?? "").Trim();
+        int start = text.IndexOf('{'), end = text.LastIndexOf('}');
+        if (start < 0 || end <= start) return null;
+        try { return JsonNode.Parse(text[start..(end + 1)]) as JsonObject; }
+        catch (JsonException) { return null; }
+    }
+
     /// <summary>Перевод блока с языка from на другой язык выпуска.</summary>
     public async Task<BlockDraft> TranslateAsync(Block block, string from, CancellationToken ct = default)
     {
@@ -122,7 +170,7 @@ public sealed class AiEditor
         return new BlockDraft(null, null, string.IsNullOrWhiteSpace(text) ? null : text);
     }
 
-    private static string? Str(JsonObject obj, string key) =>
+    internal static string? Str(JsonObject obj, string key) =>
         obj[key] is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
 
     /// <summary>Применяет черновик к блоку на указанном языке.</summary>

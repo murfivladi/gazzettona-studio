@@ -40,6 +40,12 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(typeof(EditorPage), issueId, new DrillInNavigationTransitionInfo());
     }
 
+    public void OpenWizard()
+    {
+        SetPaneVisible(false);
+        ContentFrame.Navigate(typeof(WizardPage), null, new DrillInNavigationTransitionInfo());
+    }
+
     public void ShowArchive()
     {
         SetPaneVisible(true);

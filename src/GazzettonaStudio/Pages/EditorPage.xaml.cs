@@ -38,6 +38,7 @@ public sealed partial class EditorPage : Page
     private TaskCompletionSource<bool>? _readyTcs;
     private DispatcherQueueTimer? _saveTimer;
     private DateTime _lastSnapshot = DateTime.MinValue;
+    private bool _limitWarned;
 
     private IssueStore Store => AppServices.Store;
     private CoreWebView2 Core => Web.CoreWebView2;
@@ -45,6 +46,8 @@ public sealed partial class EditorPage : Page
     public EditorPage()
     {
         InitializeComponent();
+        VoiceInput.Attach(TopicMic, TopicBox, () => AddCost, ShowError);
+        VoiceInput.Attach(ChatMic, ChatBox, () => AddCost, ShowError);
     }
 
     // ───────────────────────── Загрузка ─────────────────────────
@@ -73,6 +76,13 @@ public sealed partial class EditorPage : Page
             await InitWebAsync();
             await RenderAsync();
             Snapshot();
+            if (AppServices.PendingMessage is { } pending)
+            {
+                AppServices.PendingMessage = null;
+                ShowError(pending);
+            }
+            if (_issue.Weather == null && WeatherService.IsAvailableFor(_issue.Date, DateTime.Today))
+                await LoadWeatherAsync(silent: true);
         }
         catch (Exception ex)
         {
@@ -114,6 +124,8 @@ public sealed partial class EditorPage : Page
         }
 
         UpdateLangButtons();
+        UpdateCost();
+        UpdateWeatherText();
         RefreshPages();
         UpdateBlockPanel();
         UpdateWarnings();
@@ -141,7 +153,7 @@ public sealed partial class EditorPage : Page
     // ───────────────────────── Вёрстка в WebView2 ─────────────────────────
 
     /// <summary>Пересобирает HTML выпуска и ждёт, пока страница загрузит шрифты.</summary>
-    private async Task RenderAsync(bool editable = true, string? lang = null)
+    private async Task RenderAsync(bool editable = true, string? lang = null, bool light = false)
     {
         double scrollY = 0;
         if (editable)
@@ -154,7 +166,8 @@ public sealed partial class EditorPage : Page
         {
             Editable = editable,
             IssueBaseUrl = IssueBaseUrl,
-            AppBaseUrl = AppBaseUrl
+            AppBaseUrl = AppBaseUrl,
+            LightImages = light
         });
         var file = Path.Combine(Store.FolderOf(_issue), "_render.html");
         await File.WriteAllTextAsync(file, html, new UTF8Encoding(false));
@@ -374,6 +387,10 @@ public sealed partial class EditorPage : Page
         SpanBox.SelectedIndex = Math.Clamp(block.Span, 1, 3) - 1;
         _loading = wasLoading;
         RemovePhotoButton.Visibility = string.IsNullOrEmpty(block.ImageFile) ? Visibility.Collapsed : Visibility.Visible;
+        WeatherFillButton.Visibility = block.Rubric == Rubrics.Weather ? Visibility.Visible : Visibility.Collapsed;
+        _loading = true;
+        ImagePromptBox.Text = block.ImagePrompt ?? "";
+        _loading = wasLoading;
     }
 
     private async void MoveUp_Click(object sender, RoutedEventArgs e) => await MoveWithinPageAsync(-1);
@@ -470,6 +487,7 @@ public sealed partial class EditorPage : Page
         _lang = lang;
         AppServices.Settings.EditorLanguage = lang;
         AppServices.SaveSettings();
+        UpdateWeatherText();
         RefreshPages();
         UpdateBlockPanel();
         await RenderAsync();
@@ -535,7 +553,7 @@ public sealed partial class EditorPage : Page
     {
         var block = SelectedBlock;
         if (block == null || _busy) return;
-        var ai = AppServices.CreateAi();
+        var ai = AppServices.CreateAi(AddCost);
         if (ai == null)
         {
             ShowError(L.NoKey);
@@ -615,7 +633,7 @@ public sealed partial class EditorPage : Page
     private async void TranslateAll_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var ai = AppServices.CreateAi();
+        var ai = AppServices.CreateAi(AddCost);
         if (ai == null) { ShowError(L.NoKey); return; }
         if (!await ConfirmAsync(L.ConfirmTranslateAll)) return;
 
@@ -678,13 +696,23 @@ public sealed partial class EditorPage : Page
                 var ok = await Core.PrintToPdfAsync(pdf, CreatePrintSettings());
                 if (!ok) throw new IOException($"PDF: {pdf}");
 
+                // лёгкий PDF для экрана и мессенджеров: те же полосы, но картинки уменьшены
+                await ImageTools.MakeLightCopiesAsync(Store.FolderOf(_issue),
+                    _issue.AllBlocks.Where(b => !string.IsNullOrEmpty(b.ImageFile)).Select(b => b.ImageFile!));
+                await RenderAsync(editable: false, lang: lang, light: true);
+                await Task.Delay(300);
+                var screenPdf = Path.Combine(dir, baseName + "_screen.pdf");
+                if (!await Core.PrintToPdfAsync(screenPdf, CreatePrintSettings())) throw new IOException($"PDF: {screenPdf}");
+                await RenderAsync(editable: false, lang: lang);
+                await Task.Delay(300);
+
                 var pages = _issue.Pages.Count;
                 for (int i = 0; i < pages; i++)
                     await CapturePageAsync(i, 2.0, Path.Combine(dir, $"{baseName}_p{i + 1}.png"));
                 await CapturePageAsync(0, 1.0, Path.Combine(dir, $"{baseName}_cover.png"));
                 if (lang == _lang) await CapturePageAsync(0, 0.4, Store.CoverPath(_issue));
             }
-            ShowInfo(L.ExportDone);
+            ShowInfo(L.ExportDoneV2);
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
@@ -739,6 +767,133 @@ public sealed partial class EditorPage : Page
         var data = JsonNode.Parse(result)?["data"]?.GetValue<string>();
         if (data == null) return;
         await File.WriteAllBytesAsync(path, Convert.FromBase64String(data));
+    }
+
+    // ───────────────────────── Картинки ИИ ─────────────────────────
+
+    private void ImagePromptBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (_loading || block == null) return;
+        block.ImagePrompt = string.IsNullOrWhiteSpace(ImagePromptBox.Text) ? null : ImagePromptBox.Text;
+        ScheduleSave();
+    }
+
+    private async void SuggestPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (block == null || _busy) return;
+        var ai = AppServices.CreateAi(AddCost);
+        if (ai == null) { ShowError(L.NoKey); return; }
+        SetBusy(true, L.Working);
+        try
+        {
+            var prompt = await ai.ImagePromptAsync(_issue, block, _lang);
+            block.ImagePrompt = prompt;
+            _loading = true;
+            ImagePromptBox.Text = prompt;
+            _loading = false;
+            SaveNow();
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+        finally { SetBusy(false); }
+    }
+
+    private async void GenerateImage_Click(object sender, RoutedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (block == null || _busy) return;
+        var polza = AppServices.CreatePolza(AddCost);
+        var ai = AppServices.CreateAi(AddCost);
+        if (polza == null || ai == null) { ShowError(L.NoKey); return; }
+        SetBusy(true, L.GeneratingImage);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(block.ImagePrompt))
+            {
+                block.ImagePrompt = await ai.ImagePromptAsync(_issue, block, _lang);
+                _loading = true;
+                ImagePromptBox.Text = block.ImagePrompt;
+                _loading = false;
+            }
+            var bytes = await polza.GenerateImageAsync(AppServices.Settings.ImageModel, AiEditor.FullImagePrompt(block, block.ImagePrompt!));
+            Snapshot();
+            block.ImageFile = AppServices.SaveImageBytes(_issue, bytes);
+            AddChat($"{L.Ai}: {L.AiImage} ✓", isUser: false);
+            await CommitStructureAsync();
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+        finally { SetBusy(false); }
+    }
+
+    // ───────────────────────── Погода ─────────────────────────
+
+    private void UpdateWeatherText()
+    {
+        WeatherText.Text = _issue.Weather == null ? L.RefreshWeather : WeatherService.Short(_issue.Weather, _lang, withComment: false);
+        ToolTipService.SetToolTip(WeatherButton, _issue.Weather == null ? L.RefreshWeather : WeatherService.Short(_issue.Weather, _lang));
+    }
+
+    private async void Weather_Click(object sender, RoutedEventArgs e) => await LoadWeatherAsync(silent: false);
+
+    private async Task LoadWeatherAsync(bool silent)
+    {
+        if (_busy) return;
+        if (!WeatherService.IsAvailableFor(_issue.Date, DateTime.Today))
+        {
+            if (!silent) ShowError(L.WeatherUnavailable);
+            return;
+        }
+        SetBusy(true, L.RefreshWeather + "…");
+        try
+        {
+            var weather = await AppServices.FetchWeatherAsync(_issue.Date, AddCost);
+            if (weather == null)
+            {
+                if (!silent) ShowError(L.WeatherUnavailable);
+                return;
+            }
+            _issue.Weather = weather;
+            UpdateWeatherText();
+            await CommitStructureAsync();
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async void WeatherFill_Click(object sender, RoutedEventArgs e)
+    {
+        if (_issue.Weather == null) await LoadWeatherAsync(silent: false);
+        var weather = _issue.Weather;
+        if (weather == null) return;
+        var topic = WeatherService.ForPrompt(weather) + " Сделай шуточный прогноз для читателей газеты с советом, как провести день.";
+        await RunAiAsync(L.WeatherFromForecast, (ai, b) => ai.WriteAsync(_issue, b, _lang, topic));
+    }
+
+    // ───────────────────────── Расходы ─────────────────────────
+
+    /// <summary>Стоимость приходит из фонового потока Polza — переносим в поток интерфейса.</summary>
+    private void AddCost(double rub)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _issue.SpentRub += rub;
+            UpdateCost();
+            ScheduleSave();
+        });
+    }
+
+    private void UpdateCost()
+    {
+        var limit = AppServices.Settings.IssueLimitRub;
+        CostText.Text = $"{L.Spent}: {_issue.SpentRub:0.00} ₽" + (limit > 0 ? $" / {L.Limit} {limit:0} ₽" : "");
+        if (limit > 0 && _issue.SpentRub > limit && !_limitWarned)
+        {
+            _limitWarned = true;
+            Info.Severity = InfoBarSeverity.Warning;
+            Info.Title = L.Spent;
+            Info.Message = L.LimitExceeded;
+            Info.IsOpen = true;
+        }
     }
 
     // ───────────────────────── Назад ─────────────────────────

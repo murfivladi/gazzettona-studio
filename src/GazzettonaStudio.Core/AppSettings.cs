@@ -6,6 +6,12 @@ public sealed class AppSettings
 {
     public string IssuesFolder { get; set; } = "";
     public string TextModel { get; set; } = "openai/gpt-4o";
+    public string ImageModel { get; set; } = "openai/gpt-image-1";
+    public string TranscribeModel { get; set; } = "openai/whisper-1";
+    /// <summary>Лимит расходов на один выпуск, ₽ (0 — без лимита). При превышении — только предупреждение.</summary>
+    public double IssueLimitRub { get; set; }
+    /// <summary>Мастер сам генерирует картинки к материалам.</summary>
+    public bool WizardImages { get; set; } = true;
     /// <summary>Язык интерфейса: ru или it.</summary>
     public string UiLanguage { get; set; } = "ru";
     /// <summary>Язык, с которого редактор открывает выпуск.</summary>

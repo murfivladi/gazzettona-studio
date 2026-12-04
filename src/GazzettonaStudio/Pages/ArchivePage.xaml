@@ -22,6 +22,7 @@
             <StackPanel>
                 <TextBlock Text="{x:Bind services:L.ArchiveTitle}" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock Text="La Gazzettona di Vladone · Taormina" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="BalanceText" FontSize="12" Margin="0,4,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <Button Grid.Column="1" Click="OpenFolder_Click" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -29,12 +30,27 @@
                     <TextBlock Text="{x:Bind services:L.OpenFolder}" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}" Click="NewIssue_Click" VerticalAlignment="Center" Height="40">
+            <SplitButton Grid.Column="2" Click="NewIssue_Click" VerticalAlignment="Center" Height="40"
+                         Background="{StaticResource GzRedBrush}" Foreground="White">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <SymbolIcon Symbol="Add" />
                     <TextBlock Text="{x:Bind services:L.NewIssue}" FontWeight="SemiBold" />
                 </StackPanel>
-            </Button>
+                <SplitButton.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem Text="{x:Bind services:L.Wizard}" Click="WizardItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="Message" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="{x:Bind services:L.EmptyIssue}" Click="EmptyIssue_Click">
+                            <MenuFlyoutItem.Icon>
+                                <SymbolIcon Symbol="Page2" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </SplitButton.Flyout>
+            </SplitButton>
         </Grid>
 
         <TextBlock x:Name="EmptyText" Grid.Row="1" Text="{x:Bind services:L.EmptyArchive}"

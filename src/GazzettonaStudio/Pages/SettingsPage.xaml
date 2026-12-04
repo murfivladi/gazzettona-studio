@@ -33,6 +33,26 @@
                         <ComboBox x:Name="ModelBox" Width="420" IsEditable="True" TextSubmitted="ModelBox_TextSubmitted"
                                   SelectionChanged="ModelBox_SelectionChanged" />
                     </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{x:Bind services:L.ImageModel}" FontWeight="SemiBold" />
+                        <ComboBox x:Name="ImageModelBox" Width="420" IsEditable="True" TextSubmitted="ImageModelBox_TextSubmitted"
+                                  SelectionChanged="ImageModelBox_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{x:Bind services:L.TranscribeModel}" FontWeight="SemiBold" />
+                        <ComboBox x:Name="SttModelBox" Width="420" IsEditable="True" TextSubmitted="SttModelBox_TextSubmitted"
+                                  SelectionChanged="SttModelBox_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{x:Bind services:L.IssueLimit}" FontWeight="SemiBold" />
+                        <TextBlock Text="{x:Bind services:L.IssueLimitHint}" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <NumberBox x:Name="LimitBox" Width="200" Minimum="0" SpinButtonPlacementMode="Compact"
+                                   SmallChange="10" LargeChange="100" ValueChanged="LimitBox_ValueChanged" HorizontalAlignment="Left" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

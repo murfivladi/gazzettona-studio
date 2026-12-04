@@ -85,4 +85,56 @@ public static class L
     public static string Change => T("Изменить…", "Cambia…");
     public static string UiLanguage => T("Язык интерфейса", "Lingua dell'interfaccia");
     public static string RestartHint => T("Язык интерфейса сменится после перезапуска.", "La lingua cambierà al prossimo avvio.");
+
+    // Версия 2: голос
+    public static string Dictate => T("Надиктовать (RU или IT)", "Detta (RU o IT)");
+    public static string MicError => T("Не удалось включить микрофон. Проверьте: Параметры → Конфиденциальность → Микрофон → «Разрешить классическим приложениям»", "Impossibile usare il microfono. Controlla: Impostazioni → Privacy → Microfono → «Consenti alle app desktop»");
+
+    // Мастер
+    public static string Wizard => T("Мастер", "Procedura guidata");
+    public static string EmptyIssue => T("Пустой выпуск", "Numero vuoto");
+    public static string WizardIdea => T("О чём будет этот выпуск?", "Di cosa parlerà questo numero?");
+    public static string WizardIdeaHint => T("Пара слов: события, люди, повод. Можно надиктовать.", "Qualche parola: eventi, persone, occasione. Puoi dettare.");
+    public static string Start => T("Начать", "Inizia");
+    public static string PreparingQuestions => T("ИИ готовит вопросы под этот выпуск…", "L'IA prepara le domande per questo numero…");
+    public static string QuestionOf => T("Вопрос {0} из {1}", "Domanda {0} di {1}");
+    public static string OwnAnswer => T("Или ответь своими словами", "Oppure rispondi con parole tue");
+    public static string AttachPhoto => T("Приложить фото", "Allega foto");
+    public static string PhotosAttached => T("Фото: ", "Foto: ");
+    public static string Next => T("Дальше", "Avanti");
+    public static string EnoughQuestions => T("Хватит вопросов — собрать", "Basta domande — componi");
+    public static string BuildTitle => T("Собираем выпуск", "Componiamo il numero");
+    public static string AiDecides => T("Пусть решит ИИ", "Decide l'IA");
+    public static string GenerateImages => T("Сгенерировать картинки к материалам", "Genera le immagini per gli articoli");
+    public static string TranslateSecond => T("Сразу перевести на второй язык", "Traduci subito nell'altra lingua");
+    public static string BuildIssue => T("Собрать выпуск", "Componi il numero");
+    public static string StepPlan => T("ИИ пишет материалы…", "L'IA scrive gli articoli…");
+    public static string StepTranslate => T("Перевод", "Traduzione");
+    public static string StepImages => T("Картинка", "Immagine");
+    public static string IssueLanguage => T("Язык выпуска для текстов", "Lingua dei testi");
+
+    // Картинки
+    public static string AiImage => T("Картинка ИИ", "Immagine IA");
+    public static string ImagePromptPlaceholder => T("Что нарисовать (лучше по-английски)", "Cosa disegnare (meglio in inglese)");
+    public static string SuggestPrompt => T("Придумать описание", "Suggerisci descrizione");
+    public static string GenerateImage => T("Сгенерировать", "Genera");
+    public static string GeneratingImage => T("Рисую картинку… это может занять до минуты", "Disegno l'immagine… può volerci un minuto");
+
+    // Погода и расходы
+    public static string RefreshWeather => T("Обновить погоду", "Aggiorna meteo");
+    public static string WeatherFromForecast => T("Погода из прогноза", "Meteo dalle previsioni");
+    public static string WeatherUnavailable => T("Прогноз для этой даты недоступен (Open-Meteo даёт его примерно на 2 недели вперёд).", "Previsioni non disponibili per questa data (Open-Meteo copre circa 2 settimane).");
+    public static string Spent => T("Расход", "Spesa");
+    public static string Limit => T("лимит", "limite");
+    public static string LimitExceeded => T("Расход на этот выпуск превысил лимит из настроек. Генерация не остановлена.", "La spesa per questo numero ha superato il limite. La generazione non è bloccata.");
+    public static string Balance => T("Баланс Polza", "Saldo Polza");
+
+    // Экспорт
+    public static string ExportDoneV2 => T("Готово: PDF для печати, лёгкий PDF и PNG в папке export.", "Fatto: PDF per la stampa, PDF leggero e PNG nella cartella export.");
+
+    // Настройки v2
+    public static string ImageModel => T("Модель для картинок", "Modello per le immagini");
+    public static string TranscribeModel => T("Распознавание речи", "Riconoscimento vocale");
+    public static string IssueLimit => T("Лимит на выпуск, ₽ (0 — без лимита)", "Limite per numero, ₽ (0 — nessuno)");
+    public static string IssueLimitHint => T("При превышении приложение предупредит, но не остановит генерацию.", "Oltre il limite l'app avvisa ma non blocca.");
 }

@@ -25,6 +25,9 @@ public sealed partial class SettingsPage : Page
         var s = AppServices.Settings;
         FolderText.Text = s.IssuesFolder;
         ModelBox.Text = s.TextModel;
+        ImageModelBox.Text = s.ImageModel;
+        SttModelBox.Text = s.TranscribeModel;
+        LimitBox.Value = s.IssueLimitRub;
         UiLangBox.SelectedIndex = s.UiLanguage == "it" ? 1 : 0;
         KeyStatus.Text = AppServices.HasApiKey ? L.KeySaved : "";
         _loading = false;
@@ -57,11 +60,14 @@ public sealed partial class SettingsPage : Page
             var models = await polza.ListModelsAsync();
             var chat = models.Where(m => m.Type is "chat" or "text" or "").Select(m => m.Id).ToList();
             if (chat.Count == 0) chat = models.Select(m => m.Id).ToList();
-            var current = AppServices.Settings.TextModel;
+            var images = models.Where(m => m.Type == "image").Select(m => m.Id).ToList();
+            var stt = models.Where(m => m.Type is "audio" or "stt" or "transcription" ||
+                                        m.Id.Contains("whisper") || m.Id.Contains("transcribe") || m.Id.Contains("speech-to-text") || m.Id.Contains("asr"))
+                            .Select(m => m.Id).Distinct().ToList();
             _loading = true;
-            ModelBox.ItemsSource = chat;
-            ModelBox.Text = current;
-            if (chat.Contains(current)) ModelBox.SelectedItem = current;
+            Fill(ModelBox, chat, AppServices.Settings.TextModel);
+            Fill(ImageModelBox, images, AppServices.Settings.ImageModel);
+            Fill(SttModelBox, stt, AppServices.Settings.TranscribeModel);
             _loading = false;
             KeyStatus.Text = L.KeyOk + models.Count;
         }
@@ -73,6 +79,48 @@ public sealed partial class SettingsPage : Page
         {
             CheckRing.IsActive = false;
         }
+    }
+
+    private static void Fill(ComboBox box, List<string> items, string current)
+    {
+        box.ItemsSource = items;
+        box.Text = current;
+        if (items.Contains(current)) box.SelectedItem = current;
+    }
+
+    private void ImageModelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ImageModelBox.SelectedItem is not string id) return;
+        AppServices.Settings.ImageModel = id;
+        AppServices.SaveSettings();
+    }
+
+    private void ImageModelBox_TextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(args.Text)) return;
+        AppServices.Settings.ImageModel = args.Text.Trim();
+        AppServices.SaveSettings();
+    }
+
+    private void SttModelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || SttModelBox.SelectedItem is not string id) return;
+        AppServices.Settings.TranscribeModel = id;
+        AppServices.SaveSettings();
+    }
+
+    private void SttModelBox_TextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(args.Text)) return;
+        AppServices.Settings.TranscribeModel = args.Text.Trim();
+        AppServices.SaveSettings();
+    }
+
+    private void LimitBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_loading || double.IsNaN(args.NewValue)) return;
+        AppServices.Settings.IssueLimitRub = Math.Max(0, args.NewValue);
+        AppServices.SaveSettings();
     }
 
     private void ModelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
