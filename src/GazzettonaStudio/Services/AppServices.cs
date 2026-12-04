@@ -82,8 +82,39 @@ public static class AppServices
     public static string WebViewFolder(string suffix = "") =>
         Path.Combine(DataFolder, "WebView2", Environment.ProcessId + suffix);
 
+    /// <summary>
+    /// Завершает процессы msedgewebview2, запущенные этой программой (их --user-data-dir лежит в нашей папке).
+    /// Чужие WebView2 (Outlook, виджеты и т.п.) не трогаем.
+    /// </summary>
+    public static void KillOwnBrowserProcesses()
+    {
+        var marker = Path.Combine(DataFolder, "WebView2");
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'msedgewebview2.exe'");
+            foreach (var obj in searcher.Get())
+            {
+                var cmd = obj["CommandLine"] as string;
+                if (cmd == null || !cmd.Contains(marker, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    using var p = System.Diagnostics.Process.GetProcessById(Convert.ToInt32(obj["ProcessId"]));
+                    p.Kill(entireProcessTree: true);
+                }
+                catch (Exception) { /* уже завершился */ }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Kill browser processes failed: " + ex.Message);
+        }
+    }
+
     public static void CleanOldWebViewFolders()
     {
+        KillOwnBrowserProcesses();
+        Thread.Sleep(300); // дать Windows отпустить файлы
         var root = Path.Combine(DataFolder, "WebView2");
         if (!Directory.Exists(root)) return;
         foreach (var dir in Directory.GetDirectories(root))

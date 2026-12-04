@@ -19,6 +19,12 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();
+        MainWindow.Closed += (_, _) =>
+        {
+            // браузер полосы не должен переживать программу и держать её папку
+            AppServices.KillOwnBrowserProcesses();
+            AppServices.Log("Exit");
+        };
         MainWindow.Activate();
     }
 }
