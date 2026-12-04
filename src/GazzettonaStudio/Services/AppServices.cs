@@ -142,16 +142,33 @@ public static class AppServices
         return string.IsNullOrWhiteSpace(key) ? null : new PolzaClient(key, onCost: onCost);
     }
 
+    /// <summary>Персонажи и память редакции лежат рядом с выпусками.</summary>
+    public static EditorialStore Redazione => new(Store.RedazioneFolder);
+
     public static AiEditor? CreateAi(Action<double>? onCost = null)
     {
         var polza = CreatePolza(onCost);
-        return polza == null ? null : new AiEditor(new PolzaChatModel(polza, Settings.TextModel));
+        return polza == null ? null : new AiEditor(new PolzaChatModel(polza, Settings.TextModel), Redazione.LoadContext());
     }
 
     public static WizardEngine? CreateWizard(Action<double>? onCost = null)
     {
         var polza = CreatePolza(onCost);
-        return polza == null ? null : new WizardEngine(new PolzaChatModel(polza, Settings.TextModel));
+        return polza == null ? null : new WizardEngine(new PolzaChatModel(polza, Settings.TextModel), Redazione.LoadContext());
+    }
+
+    /// <summary>Обновляет пересказ выпуска и сквозные шутки в памяти редакции.</summary>
+    public static async Task UpdateMemoryAsync(Issue issue, Action<double>? onCost = null)
+    {
+        var ai = CreateAi(onCost);
+        if (ai == null || !issue.AllBlocks.Any(b => !b.IsEmpty(Settings.EditorLanguage))) return;
+        var (summary, notes) = await ai.SummarizeAsync(issue, Settings.EditorLanguage);
+        var red = Redazione;
+        var memory = red.LoadMemory();
+        if (!string.IsNullOrWhiteSpace(summary)) memory.SetSummary(issue, summary);
+        memory.AddNotes(notes);
+        red.SaveMemory(memory);
+        Log($"Memory updated for issue {issue.Number}");
     }
 
     /// <summary>Сохраняет картинку из байтов в images/ выпуска, расширение — по сигнатуре файла.</summary>

@@ -304,3 +304,45 @@ public static class GameAnswers
         issue.Pages[^1].Blocks.Add(block);
     }
 }
+
+public static class GameMaker
+{
+    /// <summary>Кроссворд в двух языках: ИИ придумывает слова, код раскладывает сетку.</summary>
+    public static async Task<GameData> CrosswordAsync(AiEditor ai, Issue issue, string theme, CancellationToken ct = default)
+    {
+        var game = new GameData { Kind = GameKinds.Crossword };
+        foreach (var lang in new[] { Lang.It, Lang.Ru })
+        {
+            var (title, words) = await ai.CrosswordWordsAsync(issue, lang, theme, ct).ConfigureAwait(false);
+            var xw = CrosswordBuilder.Build(words, title);
+            if (xw.Entries.Count < 5)
+                throw new PolzaException(lang == Lang.Ru
+                    ? "ИИ прислал слишком мало подходящих слов для кроссворда, попробуйте ещё раз"
+                    : "Troppe poche parole adatte per il cruciverba, riprova");
+            if (lang == Lang.Ru) game.CrosswordRu = xw; else game.CrosswordIt = xw;
+        }
+        return game;
+    }
+
+    public static GameData Sudoku(string level = "medium") =>
+        new() { Kind = GameKinds.Sudoku, Sudoku = SudokuGenerator.Generate(level) };
+
+    /// <summary>Ставит игру в блок: заголовок по умолчанию и ширину под сетку.</summary>
+    public static void Apply(Block block, GameData game)
+    {
+        block.Game = game;
+        if (game.Kind == GameKinds.Crossword)
+        {
+            block.Span = Math.Max(block.Span, 2);
+            if (string.IsNullOrWhiteSpace(block.Headline.It)) block.Headline.It = game.CrosswordIt?.Title is { Length: > 0 } t ? t : "Il cruciverba";
+            if (string.IsNullOrWhiteSpace(block.Headline.Ru)) block.Headline.Ru = game.CrosswordRu?.Title is { Length: > 0 } r ? r : "Кроссворд";
+        }
+        else if (game.Kind == GameKinds.Sudoku)
+        {
+            if (string.IsNullOrWhiteSpace(block.Headline.It)) block.Headline.It = "Sudoku";
+            if (string.IsNullOrWhiteSpace(block.Headline.Ru)) block.Headline.Ru = "Судоку";
+        }
+        // текст под игрой не нужен — её саму видно
+        block.Body = new LocalizedText();
+    }
+}

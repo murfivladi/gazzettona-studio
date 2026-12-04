@@ -475,6 +475,9 @@ public sealed partial class EditorPage : Page
         _loading = wasLoading;
         RemovePhotoButton.Visibility = string.IsNullOrEmpty(block.ImageFile) ? Visibility.Collapsed : Visibility.Visible;
         WeatherFillButton.Visibility = block.Rubric == Rubrics.Weather ? Visibility.Visible : Visibility.Collapsed;
+        GamesPanel.Visibility = block.Rubric == Rubrics.Games && block.Game?.Kind != GameKinds.Answers ? Visibility.Visible : Visibility.Collapsed;
+        RemoveGameButton.Visibility = block.Game != null ? Visibility.Visible : Visibility.Collapsed;
+        HoroscopePanel.Visibility = block.Rubric == Rubrics.Horoscope ? Visibility.Visible : Visibility.Collapsed;
         _loading = true;
         ImagePromptBox.Text = block.ImagePrompt ?? "";
         _loading = wasLoading;
@@ -801,6 +804,7 @@ public sealed partial class EditorPage : Page
                 if (lang == _lang) await CapturePageAsync(0, 0.4, Store.CoverPath(_issue));
             }
             ShowInfo(L.ExportDoneV2);
+            _ = UpdateMemoryQuietlyAsync();
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
@@ -812,6 +816,13 @@ public sealed partial class EditorPage : Page
             await RenderAsync();
             SetBusy(false);
         }
+    }
+
+    /// <summary>После экспорта выпуск считается готовым — пересказываем его в память редакции.</summary>
+    private async Task UpdateMemoryQuietlyAsync()
+    {
+        try { await AppServices.UpdateMemoryAsync(_issue, AddCost); }
+        catch (Exception ex) { AppServices.Log("Memory update after export failed: " + ex.Message); }
     }
 
     private CoreWebView2PrintSettings CreatePrintSettings()
@@ -856,6 +867,59 @@ public sealed partial class EditorPage : Page
         var data = JsonNode.Parse(result)?["data"]?.GetValue<string>();
         if (data == null) return;
         await File.WriteAllBytesAsync(path, Convert.FromBase64String(data));
+    }
+
+    // ───────────────────────── Игры и гороскоп ─────────────────────────
+
+    private async void Crossword_Click(object sender, RoutedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (block == null || _busy) return;
+        var ai = AppServices.CreateAi(AddCost);
+        if (ai == null) { ShowError(L.NoKey); return; }
+        AddChat($"{L.You}: {L.Crossword}", isUser: true);
+        SetBusy(true, L.Working);
+        try
+        {
+            var game = await GameMaker.CrosswordAsync(ai, _issue, TopicBox.Text.Trim());
+            Snapshot();
+            GameMaker.Apply(block, game);
+            AddChat($"{L.Ai}: {L.Crossword} ✓ ({game.CrosswordIt?.Entries.Count} / {game.CrosswordRu?.Entries.Count})", isUser: false);
+            await CommitStructureAsync();
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+        finally { SetBusy(false); }
+    }
+
+    private async void Sudoku_Click(object sender, RoutedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (block == null || _busy) return;
+        Snapshot();
+        GameMaker.Apply(block, await Task.Run(() => GameMaker.Sudoku()));
+        await CommitStructureAsync();
+    }
+
+    private async void RemoveGame_Click(object sender, RoutedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (block == null) return;
+        Snapshot();
+        block.Game = null;
+        await CommitStructureAsync();
+    }
+
+    private async void HoroscopeSigns_Click(object sender, RoutedEventArgs e) =>
+        await RunAiAsync(L.HoroscopeSigns, (ai, b) => ai.HoroscopeAsync(_issue, b, _lang, personal: false));
+
+    private async void HoroscopeFamily_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppServices.Redazione.LoadPersonas().All(p => string.IsNullOrWhiteSpace(p.Name)))
+        {
+            ShowError(L.NoPersonasForHoroscope);
+            return;
+        }
+        await RunAiAsync(L.HoroscopeFamily, (ai, b) => ai.HoroscopeAsync(_issue, b, _lang, personal: true));
     }
 
     // ───────────────────────── Картинки ИИ ─────────────────────────

@@ -233,8 +233,20 @@ public sealed partial class WizardPage : Page
             var plan = await engine.PlanAsync(_ctx, _answers, lang);
             var photos = _answers.SelectMany(a => a.Photos).ToList();
             WizardEngine.ApplyPlan(_issue, plan, lang, photos, theme, masthead);
+            GameAnswers.AppendFromPrevious(_issue, Store.Previous(_issue.Number));
             Store.Save(_issue);
             _saved = true;
+
+            // в рубрике «Игры»: первый блок — кроссворд, второй — судоку
+            var gameBlocks = _issue.AllBlocks.Where(b => b.Rubric == Rubrics.Games && b.Game == null).ToList();
+            if (gameBlocks.Count > 0)
+            {
+                SetLoading($"{L.Crossword}…");
+                try { GameMaker.Apply(gameBlocks[0], await GameMaker.CrosswordAsync(ai, _issue, _ctx.Idea)); }
+                catch (Exception ex) { problems.Add(ex.Message); }
+                if (gameBlocks.Count > 1) GameMaker.Apply(gameBlocks[1], await Task.Run(() => GameMaker.Sudoku()));
+                Store.Save(_issue);
+            }
 
             if (translate)
             {

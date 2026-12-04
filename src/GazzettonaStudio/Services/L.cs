@@ -157,4 +157,30 @@ public static class L
     public static string Checking => T("Проверяю…", "Controllo…");
     public static string UpToDate => T("У вас последняя версия.", "Hai l'ultima versione.");
     public static string PortableNoUpdates => T("Это копия из zip-архива — она не обновляется сама. Установите программу через GazzettonaStudio-win-Setup.exe из релизов на GitHub.", "Questa è una copia dallo zip e non si aggiorna da sola. Installa il programma con GazzettonaStudio-win-Setup.exe dalle release su GitHub.");
+
+    // Версия 3: персонажи, память, игры
+    public static string Personas => T("Персонажи", "Personaggi");
+    public static string PersonasHint => T("Друзья, семья, коты — ИИ будет писать о них в тему, а гороскоп сделает персональным.", "Amici, famiglia, gatti — l'IA scriverà di loro e farà l'oroscopo personale.");
+    public static string AddPersona => T("Добавить персонажа", "Aggiungi personaggio");
+    public static string PersonaName => T("Имя", "Nome");
+    public static string PersonaRole => T("Кто это (мама, кот, сосед…)", "Chi è (mamma, gatto, vicino…)");
+    public static string PersonaBirthday => T("День рождения (дд.мм)", "Compleanno (gg.mm)");
+    public static string PersonaDescription => T("Характер, привычки, любимые шутки", "Carattere, abitudini, battute preferite");
+    public static string DeletePersona => T("Удалить персонажа", "Elimina personaggio");
+    public static string ConfirmDeletePersona => T("Удалить этого персонажа?", "Eliminare questo personaggio?");
+    public static string NoPersona => T("Выберите персонажа слева или добавьте нового.", "Scegli un personaggio a sinistra o aggiungine uno.");
+    public static string Memory => T("Память редакции", "Memoria della redazione");
+    public static string MemoryHint => T("ИИ учитывает это во всех текстах и в мастере.", "L'IA ne tiene conto in tutti i testi e nella procedura guidata.");
+    public static string RunningJokes => T("Сквозные шутки и сюжеты (по одной на строку)", "Battute e storie ricorrenti (una per riga)");
+    public static string PastIssues => T("Прошлые выпуски", "Numeri passati");
+    public static string UpdateMemory => T("Обновить память по всем выпускам", "Aggiorna la memoria da tutti i numeri");
+    public static string Save => T("Сохранить", "Salva");
+    public static string NoSummaries => T("Пока пусто. Пересказы появляются после экспорта выпуска или по кнопке выше.", "Ancora vuoto. I riassunti compaiono dopo l'esportazione o con il pulsante sopra.");
+    public static string Crossword => T("Кроссворд (ИИ)", "Cruciverba (IA)");
+    public static string Sudoku => T("Судоку", "Sudoku");
+    public static string RemoveGame => T("Убрать игру", "Togli gioco");
+    public static string CrosswordHint => T("Тема кроссворда берётся из поля «О чём написать?» (можно оставить пустым).", "Il tema del cruciverba viene dal campo «Di cosa scrivere?» (può restare vuoto).");
+    public static string HoroscopeSigns => T("Гороскоп по знакам", "Oroscopo per segni");
+    public static string HoroscopeFamily => T("Гороскоп для своих", "Oroscopo per i nostri");
+    public static string NoPersonasForHoroscope => T("Сначала добавьте персонажей в разделе «Персонажи».", "Prima aggiungi i personaggi nella sezione «Personaggi».");
 }

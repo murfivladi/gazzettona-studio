@@ -207,6 +207,27 @@
                             </Grid>
                             <Button x:Name="WeatherFillButton" Content="{x:Bind services:L.WeatherFromForecast}" Click="WeatherFill_Click"
                                     HorizontalAlignment="Stretch" Visibility="Collapsed" />
+                            <StackPanel x:Name="GamesPanel" Spacing="6" Visibility="Collapsed">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="{x:Bind services:L.Crossword}" Click="Crossword_Click" HorizontalAlignment="Stretch" />
+                                    <Button Grid.Column="1" Content="{x:Bind services:L.Sudoku}" Click="Sudoku_Click" HorizontalAlignment="Stretch" />
+                                </Grid>
+                                <Button x:Name="RemoveGameButton" Content="{x:Bind services:L.RemoveGame}" Click="RemoveGame_Click" HorizontalAlignment="Stretch" />
+                                <TextBlock Text="{x:Bind services:L.CrosswordHint}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <Grid x:Name="HoroscopePanel" ColumnSpacing="6" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Content="{x:Bind services:L.HoroscopeSigns}" Click="HoroscopeSigns_Click" HorizontalAlignment="Stretch" />
+                                <Button Grid.Column="1" Content="{x:Bind services:L.HoroscopeFamily}" Click="HoroscopeFamily_Click" HorizontalAlignment="Stretch" />
+                            </Grid>
 
                             <TextBlock Text="{x:Bind services:L.AiImage}" FontWeight="SemiBold" Margin="0,6,0,0" />
                             <TextBox x:Name="ImagePromptBox" PlaceholderText="{x:Bind services:L.ImagePromptPlaceholder}" TextWrapping="Wrap"

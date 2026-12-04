@@ -57,7 +57,13 @@ public sealed partial class MainWindow : Window
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
-        var target = tag == "settings" ? typeof(SettingsPage) : typeof(ArchivePage);
+        var target = tag switch
+        {
+            "settings" => typeof(SettingsPage),
+            "personas" => typeof(PersonasPage),
+            "memory" => typeof(MemoryPage),
+            _ => typeof(ArchivePage)
+        };
         ContentFrame.Navigate(target, null, new EntranceNavigationTransitionInfo());
     }
 }
