@@ -86,7 +86,8 @@ public sealed partial class EditorPage : Page
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            AppServices.Log("Editor load failed: " + ex);
+            ShowError($"{ex.Message}\n{L.SeeLog} {AppServices.LogPath}");
         }
     }
 
@@ -140,7 +141,34 @@ public sealed partial class EditorPage : Page
 
     private async Task InitWebAsync()
     {
-        await Web.EnsureCoreWebView2Async();
+        // WebView2 надёжно стартует только после того, как страница попала в окно
+        if (!IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            RoutedEventHandler handler = (_, _) => loaded.TrySetResult();
+            Loaded += handler;
+            await loaded.Task;
+            Loaded -= handler;
+        }
+
+        string version;
+        try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (Exception ex)
+        {
+            AppServices.Log("WebView2 runtime not found: " + ex);
+            throw new InvalidOperationException(L.WebViewMissing, ex);
+        }
+        AppServices.Log("WebView2 runtime " + version);
+
+        var dataFolder = Path.Combine(AppServices.DataFolder, "WebView2");
+        Directory.CreateDirectory(dataFolder);
+        var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, dataFolder, new CoreWebView2EnvironmentOptions());
+        var init = Web.EnsureCoreWebView2Async(env).AsTask();
+        if (await Task.WhenAny(init, Task.Delay(TimeSpan.FromSeconds(30))) != init)
+            throw new TimeoutException(L.WebViewTimeout);
+        await init;
+        AppServices.Log("WebView2 ready");
+
         var folder = Store.FolderOf(_issue);
         Directory.CreateDirectory(folder);
         Core.SetVirtualHostNameToFolderMapping(IssueHost, folder, CoreWebView2HostResourceAccessKind.Allow);
@@ -148,6 +176,15 @@ public sealed partial class EditorPage : Page
         Core.Settings.IsStatusBarEnabled = false;
         Core.Settings.IsZoomControlEnabled = true;
         Core.WebMessageReceived += Core_WebMessageReceived;
+        Core.ProcessFailed += (_, a) => DispatcherQueue.TryEnqueue(() =>
+        {
+            AppServices.Log("WebView2 process failed: " + a.ProcessFailedKind);
+            ShowError(L.WebViewCrashed);
+        });
+        Core.NavigationCompleted += (_, a) =>
+        {
+            if (!a.IsSuccess) AppServices.Log("Navigation failed: " + a.WebErrorStatus);
+        };
     }
 
     // ───────────────────────── Вёрстка в WebView2 ─────────────────────────
@@ -174,7 +211,11 @@ public sealed partial class EditorPage : Page
 
         _readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Core.Navigate($"{IssueBaseUrl}_render.html?v={DateTime.Now.Ticks}");
-        await Task.WhenAny(_readyTcs.Task, Task.Delay(TimeSpan.FromSeconds(15)));
+        if (await Task.WhenAny(_readyTcs.Task, Task.Delay(TimeSpan.FromSeconds(15))) != _readyTcs.Task)
+        {
+            AppServices.Log($"Page did not report ready: {file}");
+            ShowError($"{L.PageNotReady}\n{L.SeeLog} {AppServices.LogPath}");
+        }
 
         if (editable)
         {

@@ -53,7 +53,7 @@
                         <TextBlock x:Name="WeatherText" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="WarningsButton" Background="{StaticResource GzWarnBrush}">
+                <Button x:Name="WarningsButton">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE7BA;" FontSize="14" />
                         <TextBlock x:Name="WarningsText" />
@@ -132,7 +132,9 @@
             </Grid>
 
             <!-- Полоса газеты -->
-            <WebView2 x:Name="Web" Grid.Column="1" DefaultBackgroundColor="#E7E9EC" />
+            <Grid Grid.Column="1" Background="#E7E9EC">
+                <WebView2 x:Name="Web" />
+            </Grid>
 
             <!-- Свойства блока и ИИ -->
             <ScrollViewer Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"

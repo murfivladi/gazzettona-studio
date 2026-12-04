@@ -137,4 +137,11 @@ public static class L
     public static string TranscribeModel => T("Распознавание речи", "Riconoscimento vocale");
     public static string IssueLimit => T("Лимит на выпуск, ₽ (0 — без лимита)", "Limite per numero, ₽ (0 — nessuno)");
     public static string IssueLimitHint => T("При превышении приложение предупредит, но не остановит генерацию.", "Oltre il limite l'app avvisa ma non blocca.");
+
+    // Диагностика WebView2
+    public static string WebViewMissing => T("Не найден компонент Microsoft Edge WebView2 Runtime, без него полоса не отображается. Установите его: https://go.microsoft.com/fwlink/p/?LinkId=2124703", "Manca Microsoft Edge WebView2 Runtime, senza il quale la pagina non si vede. Installalo: https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+    public static string WebViewTimeout => T("Встроенный браузер WebView2 не запустился за 30 секунд.", "Il browser integrato WebView2 non si è avviato in 30 secondi.");
+    public static string WebViewCrashed => T("Встроенный браузер WebView2 упал. Вернитесь в архив и откройте выпуск снова.", "Il browser integrato WebView2 si è chiuso. Torna all'archivio e riapri il numero.");
+    public static string SeeLog => T("Подробности в журнале:", "Dettagli nel registro:");
+    public static string PageNotReady => T("Полоса не загрузилась за 15 секунд.", "La pagina non si è caricata in 15 secondi.");
 }

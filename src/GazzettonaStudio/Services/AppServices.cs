@@ -61,6 +61,20 @@ public static class AppServices
 
     public static bool HasApiKey => !string.IsNullOrWhiteSpace(LoadApiKey());
 
+    public static string LogPath => Path.Combine(DataFolder, "log.txt");
+
+    /// <summary>Журнал для диагностики: %LOCALAPPDATA%\GazzettonaStudio\log.txt (последние ~200 КБ).</summary>
+    public static void Log(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(DataFolder);
+            if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 200_000) File.Delete(LogPath);
+            File.AppendAllText(LogPath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}");
+        }
+        catch (Exception) { /* журнал не должен ронять приложение */ }
+    }
+
     /// <summary>Сообщение, которое редактор покажет после перехода (например, ошибки мастера).</summary>
     public static string? PendingMessage { get; set; }
 

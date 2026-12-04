@@ -13,7 +13,9 @@ public partial class App : Application
         Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",
             Path.Combine(AppServices.DataFolder, "WebView2"));
         AppServices.Initialize();
+        AppServices.Log($"Start {typeof(App).Assembly.GetName().Version}, OS {Environment.OSVersion}");
         InitializeComponent();
+        UnhandledException += (_, e) => AppServices.Log("Unhandled: " + e.Exception);
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
