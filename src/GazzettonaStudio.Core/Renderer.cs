@@ -1,0 +1,182 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+
+namespace GazzettonaStudio.Core;
+
+public sealed class RenderOptions
+{
+    /// <summary>Режим редактора: contenteditable, подсказки, выделение.</summary>
+    public bool Editable { get; init; }
+    /// <summary>Адрес папки выпуска для картинок (например https://issue.gazzettona/).</summary>
+    public string IssueBaseUrl { get; init; } = "";
+    /// <summary>Адрес папки со скриптом и стилями редактора (https://app.gazzettona/).</summary>
+    public string AppBaseUrl { get; init; } = "";
+}
+
+/// <summary>Собирает HTML-вёрстку выпуска: страницы A4, шапка, рубрики по сетке темы.</summary>
+public static class Renderer
+{
+    public const string FontsUrl =
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=UnifrakturMaguntia&display=swap";
+
+    public static string Render(Issue issue, string lang, RenderOptions options)
+    {
+        var sb = new StringBuilder();
+        sb.Append("<!doctype html><html lang=\"").Append(lang).Append("\"><head><meta charset=\"utf-8\">");
+        sb.Append("<title>").Append(E($"La Gazzettona · N. {issue.Number}")).Append("</title>");
+        sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(FontsUrl)).Append("\">");
+        sb.Append("<style>").Append(Css.Base).Append(Css.Themes).Append(Css.Mastheads).Append("</style>");
+        sb.Append("</head><body class=\"").Append(options.Editable ? "editable" : "static").Append("\">");
+
+        for (int i = 0; i < issue.Pages.Count; i++)
+            RenderPage(sb, issue, issue.Pages[i], i, lang, options);
+
+        if (!string.IsNullOrEmpty(options.AppBaseUrl))
+            sb.Append("<script src=\"").Append(E(options.AppBaseUrl)).Append("editor.js\"></script>");
+        sb.Append("</body></html>");
+        return sb.ToString();
+    }
+
+    private static void RenderPage(StringBuilder sb, Issue issue, Page page, int index, string lang, RenderOptions o)
+    {
+        var theme = page.ThemeId ?? issue.ThemeId;
+        sb.Append("<section class=\"page theme-").Append(E(theme)).Append("\" data-page=\"").Append(E(page.Id))
+          .Append("\" data-index=\"").Append(index).Append("\">");
+
+        if (index == 0) RenderMasthead(sb, issue, lang, o);
+        else
+        {
+            sb.Append("<div class=\"running\"><span>La Gazzettona di Vladone</span><span>")
+              .Append(E(IssueLabel(issue, lang))).Append("</span><span>")
+              .Append(E(lang == Lang.Ru ? $"стр. {index + 1}" : $"pag. {index + 1}"))
+              .Append("</span></div>");
+        }
+
+        sb.Append("<div class=\"grid\">");
+        for (int b = 0; b < page.Blocks.Count; b++)
+            RenderBlock(sb, page.Blocks[b], lang, o, lead: index == 0 && b == 0);
+        sb.Append("</div></section>");
+    }
+
+    private static void RenderBlock(StringBuilder sb, Block block, string lang, RenderOptions o, bool lead)
+    {
+        var span = Math.Clamp(block.Span, 1, 3);
+        sb.Append("<article class=\"block rubric-").Append(E(block.Rubric)).Append(" span-").Append(span)
+          .Append(lead ? " lead" : "").Append("\" style=\"--span:").Append(span)
+          .Append("\" data-block=\"").Append(E(block.Id)).Append("\">");
+
+        Field(sb, "div", "kicker", block.Kicker.Get(lang), o, lang == Lang.Ru ? "Рубрика" : "Rubrica");
+
+        if (!string.IsNullOrEmpty(block.ImageFile))
+        {
+            sb.Append("<figure class=\"img\"><img alt=\"\" src=\"")
+              .Append(E(o.IssueBaseUrl + block.ImageFile)).Append("\"></figure>");
+        }
+
+        Field(sb, "h2", "headline", block.Headline.Get(lang), o, lang == Lang.Ru ? "Заголовок" : "Titolo");
+
+        var body = block.Body.Get(lang);
+        if (o.Editable || !string.IsNullOrWhiteSpace(body))
+        {
+            sb.Append("<div class=\"body\" data-field=\"body\"");
+            if (o.Editable)
+                sb.Append(" contenteditable=\"true\" spellcheck=\"true\" data-ph=\"")
+                  .Append(lang == Lang.Ru ? "Текст статьи" : "Testo dell'articolo").Append('"');
+            sb.Append('>');
+            foreach (var para in Paragraphs(body))
+                sb.Append("<p>").Append(E(para)).Append("</p>");
+            sb.Append("</div>");
+        }
+        sb.Append("</article>");
+    }
+
+    private static void Field(StringBuilder sb, string tag, string field, string text, RenderOptions o, string placeholder)
+    {
+        if (!o.Editable && string.IsNullOrWhiteSpace(text)) return;
+        sb.Append('<').Append(tag).Append(" class=\"").Append(field).Append("\" data-field=\"").Append(field).Append('"');
+        if (o.Editable)
+            sb.Append(" contenteditable=\"true\" spellcheck=\"true\" data-ph=\"").Append(E(placeholder)).Append('"');
+        sb.Append('>').Append(E(text.Trim())).Append("</").Append(tag).Append('>');
+    }
+
+    private static void IssueField(StringBuilder sb, string field, string text, RenderOptions o)
+    {
+        sb.Append("<span data-scope=\"issue\" data-field=\"").Append(field).Append('"');
+        if (o.Editable) sb.Append(" contenteditable=\"true\" data-ph=\"…\"");
+        sb.Append('>').Append(E(text)).Append("</span>");
+    }
+
+    private static void RenderMasthead(StringBuilder sb, Issue issue, string lang, RenderOptions o)
+    {
+        var date = FormatDate(issue.Date, lang);
+        var label = IssueLabel(issue, lang);
+        switch (issue.MastheadId)
+        {
+            case Mastheads.Moderna:
+                sb.Append("<header class=\"mh mh-moderna\"><div class=\"mh-logo\">G</div><div class=\"mh-text\">")
+                  .Append("<div class=\"mh-title\">La Gazzettona</div><div class=\"mh-sub\">di Vladone · ")
+                  .Append(E(issue.City)).Append(" · ").Append(E(label)).Append(" · ").Append(E(date))
+                  .Append("</div><div class=\"mh-motto\">");
+                IssueField(sb, "motto", issue.Motto.Get(lang), o);
+                sb.Append(" · ");
+                IssueField(sb, "price", issue.Price.Get(lang), o);
+                sb.Append("</div></div></header>");
+                break;
+
+            case Mastheads.Tabloid:
+                sb.Append("<header class=\"mh mh-tabloid\"><div class=\"mh-box\"><span class=\"mh-pre\">LA GAZZETTONA DI</span>")
+                  .Append("<span class=\"mh-title\">VLADONE!</span></div><div class=\"mh-side\"><span class=\"mh-flag\">")
+                  .Append(lang == Lang.Ru ? "ЭКСКЛЮЗИВ!" : "ESCLUSIVO!").Append("</span><span>")
+                  .Append(E(label)).Append(" · ").Append(E(issue.City)).Append("</span><span>")
+                  .Append(E(date)).Append("</span><span class=\"mh-red\">");
+                IssueField(sb, "motto", issue.Motto.Get(lang), o);
+                sb.Append("</span><span>");
+                IssueField(sb, "price", issue.Price.Get(lang), o);
+                sb.Append("</span></div></header>");
+                break;
+
+            default:
+                sb.Append("<header class=\"mh mh-classica\"><div class=\"mh-folio\"><span>")
+                  .Append(E(AnnoLabel(issue, lang))).Append(" · ").Append(E(label)).Append("</span><span>")
+                  .Append(E(issue.City.ToUpperInvariant())).Append("</span><span>");
+                IssueField(sb, "price", issue.Price.Get(lang), o);
+                sb.Append("</span></div><div class=\"mh-title\">La Gazzettona di Vladone</div><div class=\"mh-rule\"><span>");
+                IssueField(sb, "motto", issue.Motto.Get(lang), o);
+                sb.Append("</span><span>").Append(E(date)).Append("</span></div></header>");
+                break;
+        }
+    }
+
+    public static string IssueLabel(Issue issue, string lang) =>
+        lang == Lang.Ru ? $"№ {issue.Number}" : $"N. {issue.Number}";
+
+    public static string AnnoLabel(Issue issue, string lang)
+    {
+        var year = Math.Max(1, issue.Date.Year - 2025);
+        return (lang == Lang.Ru ? "Год " : "Anno ") + Roman(year);
+    }
+
+    public static string FormatDate(DateTime date, string lang)
+    {
+        var culture = CultureInfo.GetCultureInfo(lang == Lang.Ru ? "ru-RU" : "it-IT");
+        return date.ToString("d MMMM yyyy", culture);
+    }
+
+    public static IEnumerable<string> Paragraphs(string text) =>
+        (text ?? "").Replace("\r\n", "\n")
+            .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.Replace('\n', ' '));
+
+    public static string Roman(int n)
+    {
+        var map = new (int v, string s)[] { (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+            (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I") };
+        var sb = new StringBuilder();
+        foreach (var (v, s) in map)
+            while (n >= v) { sb.Append(s); n -= v; }
+        return sb.ToString();
+    }
+
+    private static string E(string s) => WebUtility.HtmlEncode(s ?? "");
+}

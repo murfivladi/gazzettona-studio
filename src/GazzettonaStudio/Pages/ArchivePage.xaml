@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="GazzettonaStudio.Pages.ArchivePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:GazzettonaStudio.Pages"
+    xmlns:services="using:GazzettonaStudio.Services"
+    Background="Transparent">
+
+    <Grid Padding="32,24,32,0" RowSpacing="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="{x:Bind services:L.ArchiveTitle}" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="La Gazzettona di Vladone · Taormina" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1" Click="OpenFolder_Click" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <SymbolIcon Symbol="Folder" />
+                    <TextBlock Text="{x:Bind services:L.OpenFolder}" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}" Click="NewIssue_Click" VerticalAlignment="Center" Height="40">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <SymbolIcon Symbol="Add" />
+                    <TextBlock Text="{x:Bind services:L.NewIssue}" FontWeight="SemiBold" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="{x:Bind services:L.EmptyArchive}"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+
+        <GridView
+            x:Name="Issues"
+            Grid.Row="1"
+            SelectionMode="None"
+            IsItemClickEnabled="True"
+            ItemClick="Issues_ItemClick"
+            Padding="0,0,0,32">
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="local:IssueCard">
+                    <StackPanel Width="190" Spacing="4" Margin="0,0,12,16">
+                        <StackPanel.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="{x:Bind services:L.Open}" Tag="{x:Bind Id}" Click="OpenItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <SymbolIcon Symbol="Edit" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="{x:Bind services:L.DuplicateAsBase}" Tag="{x:Bind Id}" Click="Duplicate_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <SymbolIcon Symbol="Copy" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </StackPanel.ContextFlyout>
+                        <Grid Height="269" CornerRadius="4" BorderThickness="1"
+                              BorderBrush="#DDD6C6" Background="{StaticResource GzPaperBrush}">
+                            <StackPanel Padding="12" Spacing="6" Visibility="{x:Bind FallbackVisibility}">
+                                <TextBlock Text="La Gazzettona" FontFamily="Georgia" FontStyle="Italic" FontSize="18"
+                                           HorizontalAlignment="Center" Foreground="#1F1A14" />
+                                <Border BorderBrush="#1F1A14" BorderThickness="0,2,0,1" Padding="0,2">
+                                    <TextBlock Text="{x:Bind Folio}" FontSize="9" Foreground="#1F1A14" />
+                                </Border>
+                                <TextBlock Text="{x:Bind Headline}" FontFamily="Georgia" FontWeight="Bold" FontSize="15"
+                                           TextWrapping="Wrap" Foreground="#1F1A14" MaxLines="4" />
+                            </StackPanel>
+                            <Image Source="{x:Bind Thumb}" Stretch="UniformToFill" VerticalAlignment="Top" />
+                        </Grid>
+                        <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Bind Meta}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+    </Grid>
+</Page>

@@ -1,0 +1,12 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/GazzettonaStudio.Core/GazzettonaStudio.Core.csproj" />
+    <Project Path="src/GazzettonaStudio/GazzettonaStudio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GazzettonaStudio.Core.Tests/GazzettonaStudio.Core.Tests.csproj" />
+  </Folder>
+</Solution>

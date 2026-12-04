@@ -1,0 +1,102 @@
+using System.Diagnostics;
+using GazzettonaStudio.Core;
+using GazzettonaStudio.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
+
+using Page = Microsoft.UI.Xaml.Controls.Page;
+
+namespace GazzettonaStudio.Pages;
+
+public sealed class IssueCard
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Meta { get; init; } = "";
+    public string Folio { get; init; } = "";
+    public string Headline { get; init; } = "";
+    public ImageSource? Thumb { get; init; }
+    public Visibility FallbackVisibility => Thumb == null ? Visibility.Visible : Visibility.Collapsed;
+}
+
+public sealed partial class ArchivePage : Page
+{
+    public ArchivePage()
+    {
+        InitializeComponent();
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        App.MainWindow?.SetPaneVisible(true);
+        Reload();
+    }
+
+    private void Reload()
+    {
+        var store = AppServices.Store;
+        var cards = new List<IssueCard>();
+        foreach (var issue in store.LoadAll())
+        {
+            var cover = store.CoverPath(issue);
+            ImageSource? thumb = null;
+            if (File.Exists(cover))
+            {
+                thumb = new BitmapImage
+                {
+                    CreateOptions = BitmapCreateOptions.IgnoreImageCache,
+                    UriSource = new Uri(cover)
+                };
+            }
+            var headline = issue.AllBlocks
+                .Select(b => b.Headline.Get(AppServices.Settings.EditorLanguage))
+                .FirstOrDefault(h => !string.IsNullOrWhiteSpace(h)) ?? "…";
+            cards.Add(new IssueCard
+            {
+                Id = issue.Id,
+                Title = $"{L.IssueN} {issue.Number}",
+                Meta = $"{issue.Date:dd.MM.yyyy} · {issue.Pages.Count} {L.PagesShort} · IT + RU",
+                Folio = $"N. {issue.Number} · {issue.City} · {issue.Date:dd.MM.yyyy}",
+                Headline = headline,
+                Thumb = thumb
+            });
+        }
+        Issues.ItemsSource = cards;
+        EmptyText.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void NewIssue_Click(object sender, RoutedEventArgs e)
+    {
+        var issue = AppServices.Store.CreateNew();
+        App.MainWindow?.OpenEditor(issue.Id);
+    }
+
+    private void Issues_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is IssueCard card) App.MainWindow?.OpenEditor(card.Id);
+    }
+
+    private void OpenItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is string id) App.MainWindow?.OpenEditor(id);
+    }
+
+    private void Duplicate_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string id) return;
+        var source = AppServices.Store.Load(id);
+        if (source == null) return;
+        var copy = AppServices.Store.Duplicate(source);
+        App.MainWindow?.OpenEditor(copy.Id);
+    }
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(AppServices.Store.Root);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{AppServices.Store.Root}\"") { UseShellExecute = true });
+    }
+}

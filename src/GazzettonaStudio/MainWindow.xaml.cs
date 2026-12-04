@@ -1,0 +1,56 @@
+using GazzettonaStudio.Pages;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Windows.Graphics;
+
+namespace GazzettonaStudio;
+
+public sealed partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        SystemBackdrop = new MicaBackdrop();
+
+        AppWindow.Resize(new SizeInt32(1440, 920));
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+        if (File.Exists(icon)) AppWindow.SetIcon(icon);
+        if (AppWindow.Presenter is OverlappedPresenter p) p.Maximize();
+
+        Nav.SelectedItem = ArchiveItem;
+    }
+
+    public Frame Frame => ContentFrame;
+
+    /// <summary>Скрывает боковое меню в редакторе, чтобы полосе было больше места.</summary>
+    public void SetPaneVisible(bool visible)
+    {
+        Nav.IsPaneVisible = visible;
+    }
+
+    public void OpenEditor(string issueId)
+    {
+        SetPaneVisible(false);
+        ContentFrame.Navigate(typeof(EditorPage), issueId, new DrillInNavigationTransitionInfo());
+    }
+
+    public void ShowArchive()
+    {
+        SetPaneVisible(true);
+        if (Nav.SelectedItem != ArchiveItem) Nav.SelectedItem = ArchiveItem;
+        else ContentFrame.Navigate(typeof(ArchivePage), null, new DrillInNavigationTransitionInfo());
+    }
+
+    private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+        var target = tag == "settings" ? typeof(SettingsPage) : typeof(ArchivePage);
+        ContentFrame.Navigate(target, null, new EntranceNavigationTransitionInfo());
+    }
+}
