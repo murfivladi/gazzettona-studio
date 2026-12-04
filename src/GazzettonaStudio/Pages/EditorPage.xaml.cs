@@ -766,7 +766,8 @@ public sealed partial class EditorPage : Page
     {
         _busy = busy;
         BusyRing.IsActive = busy;
-        AiPanel.IsEnabled = !busy;
+        AiPanel.IsHitTestVisible = !busy;
+        AiPanel.Opacity = busy ? 0.5 : 1.0;
         if (status != null) StatusText.Text = status;
         else if (!busy) StatusText.Text = L.Saved;
     }
