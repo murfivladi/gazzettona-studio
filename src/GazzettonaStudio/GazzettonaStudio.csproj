@@ -17,7 +17,7 @@
     <SelfContained>true</SelfContained>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>Gazzettona Studio</Product>
     <Company>Vlad Editore</Company>
   </PropertyGroup>

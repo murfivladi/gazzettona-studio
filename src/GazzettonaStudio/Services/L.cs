@@ -140,9 +140,11 @@ public static class L
 
     // Диагностика WebView2
     public static string WebViewMissing => T("Не найден компонент Microsoft Edge WebView2 Runtime, без него полоса не отображается. Установите его: https://go.microsoft.com/fwlink/p/?LinkId=2124703", "Manca Microsoft Edge WebView2 Runtime, senza il quale la pagina non si vede. Installalo: https://go.microsoft.com/fwlink/p/?LinkId=2124703");
-    public static string WebViewTimeout => T("Встроенный браузер WebView2 не запустился за 30 секунд.", "Il browser integrato WebView2 non si è avviato in 30 secondi.");
+    public static string WebViewTimeout => T("Встроенный браузер WebView2 не запустился ни в обычном, ни в безопасном режиме. Попробуйте перезагрузить компьютер; если не поможет — добавьте папку программы в исключения антивируса.", "Il browser integrato WebView2 non si è avviato né in modalità normale né sicura. Riavvia il computer; se non basta, aggiungi la cartella del programma alle eccezioni dell'antivirus.");
     public static string WebViewCrashed => T("Встроенный браузер WebView2 упал. Вернитесь в архив и откройте выпуск снова.", "Il browser integrato WebView2 si è chiuso. Torna all'archivio e riapri il numero.");
     public static string SeeLog => T("Подробности в журнале:", "Dettagli nel registro:");
     public static string PageNotReady => T("Полоса не загрузилась за 15 секунд.", "La pagina non si è caricata in 15 secondi.");
     public static string OpenLog => T("Открыть журнал", "Apri registro");
+    public static string WebViewStarting => T("Запускаю встроенный браузер…", "Avvio del browser integrato…");
+    public static string WebViewSafeMode => T("Пробую запустить браузер без ускорения видеокартой…", "Provo ad avviare il browser senza accelerazione grafica…");
 }

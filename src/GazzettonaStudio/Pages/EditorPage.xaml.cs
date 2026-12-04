@@ -41,6 +41,9 @@ public sealed partial class EditorPage : Page
     private bool _limitWarned;
 
     private IssueStore Store => AppServices.Store;
+    private WebView2? _web;
+    private WebView2 Web => _web ?? throw new InvalidOperationException(L.WebViewTimeout);
+    private bool WebReady => _web?.CoreWebView2 != null;
     private CoreWebView2 Core => Web.CoreWebView2;
 
     public EditorPage()
@@ -87,6 +90,7 @@ public sealed partial class EditorPage : Page
         catch (Exception ex)
         {
             AppServices.Log("Editor load failed: " + ex);
+            WebLoading.Visibility = Visibility.Collapsed;
             ShowError($"{ex.Message}\n{L.SeeLog} {AppServices.LogPath}");
         }
     }
@@ -141,16 +145,6 @@ public sealed partial class EditorPage : Page
 
     private async Task InitWebAsync()
     {
-        // WebView2 надёжно стартует только после того, как страница попала в окно
-        if (!IsLoaded)
-        {
-            var loaded = new TaskCompletionSource();
-            RoutedEventHandler handler = (_, _) => loaded.TrySetResult();
-            Loaded += handler;
-            await loaded.Task;
-            Loaded -= handler;
-        }
-
         string version;
         try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
         catch (Exception ex)
@@ -160,18 +154,9 @@ public sealed partial class EditorPage : Page
         }
         AppServices.Log("WebView2 runtime " + version);
 
-        var dataFolder = Path.Combine(AppServices.DataFolder, "WebView2");
-        Directory.CreateDirectory(dataFolder);
-        var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, dataFolder, new CoreWebView2EnvironmentOptions());
-        var init = Web.EnsureCoreWebView2Async(env).AsTask();
-        if (await Task.WhenAny(init, Task.Delay(TimeSpan.FromSeconds(30))) != init)
+        // попытка 1 — обычный режим; попытка 2 — без ускорения видеокартой, в отдельной папке
+        if (!await TryCreateWebViewAsync(safeMode: false) && !await TryCreateWebViewAsync(safeMode: true))
             throw new TimeoutException(L.WebViewTimeout);
-        await init;
-        AppServices.Log($"WebView2 ready, control {Web.ActualWidth:0}x{Web.ActualHeight:0}");
-        // встряхиваем отрисовку: на части систем WebView2 остаётся невидимым до первого изменения видимости
-        Web.Visibility = Visibility.Collapsed;
-        await Task.Delay(50);
-        Web.Visibility = Visibility.Visible;
 
         var folder = Store.FolderOf(_issue);
         Directory.CreateDirectory(folder);
@@ -191,11 +176,65 @@ public sealed partial class EditorPage : Page
         };
     }
 
+    /// <summary>Создаёт новый WebView2 в WebHost; false — не поднялся за отведённое время.</summary>
+    private async Task<bool> TryCreateWebViewAsync(bool safeMode)
+    {
+        WebLoadingText.Text = safeMode ? L.WebViewSafeMode : L.WebViewStarting;
+        if (_web != null)
+        {
+            WebHost.Children.Remove(_web);
+            try { _web.Close(); } catch (Exception) { }
+            _web = null;
+        }
+
+        var web = new WebView2 { Visibility = Visibility.Visible };
+        WebHost.Children.Add(web);
+        if (!web.IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            web.Loaded += (_, _) => loaded.TrySetResult();
+            await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        }
+
+        try
+        {
+            var folder = AppServices.WebViewFolder(safeMode ? "-safe" : "");
+            Directory.CreateDirectory(folder);
+            var options = new CoreWebView2EnvironmentOptions();
+            if (safeMode) options.AdditionalBrowserArguments = "--disable-gpu --disable-gpu-compositing";
+            var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, folder, options);
+            env.BrowserProcessExited += (_, a) => AppServices.Log($"WebView2 browser exited: {a.BrowserProcessExitKind}");
+            AppServices.Log($"WebView2 env ready ({(safeMode ? "safe" : "normal")}), control {web.ActualWidth:0}x{web.ActualHeight:0}, loaded={web.IsLoaded}");
+
+            var init = web.EnsureCoreWebView2Async(env).AsTask();
+            if (await Task.WhenAny(init, Task.Delay(TimeSpan.FromSeconds(25))) != init)
+            {
+                AppServices.Log($"WebView2 init timeout ({(safeMode ? "safe" : "normal")})");
+                WebHost.Children.Remove(web);
+                return false;
+            }
+            await init;
+        }
+        catch (Exception ex)
+        {
+            AppServices.Log($"WebView2 init failed ({(safeMode ? "safe" : "normal")}): {ex}");
+            WebHost.Children.Remove(web);
+            if (safeMode) throw;
+            return false;
+        }
+
+        _web = web;
+        WebLoading.Visibility = Visibility.Collapsed;
+        AppServices.Log($"WebView2 ready ({(safeMode ? "safe" : "normal")}), control {web.ActualWidth:0}x{web.ActualHeight:0}");
+        return true;
+    }
+
     // ───────────────────────── Вёрстка в WebView2 ─────────────────────────
 
     /// <summary>Пересобирает HTML выпуска и ждёт, пока страница загрузит шрифты.</summary>
     private async Task RenderAsync(bool editable = true, string? lang = null, bool light = false)
     {
+        if (!WebReady) return;
         double scrollY = 0;
         if (editable)
         {
@@ -230,7 +269,8 @@ public sealed partial class EditorPage : Page
 
     private void Post(JsonObject msg)
     {
-        try { Core?.PostWebMessageAsJson(msg.ToJsonString()); }
+        if (!WebReady) return;
+        try { Core.PostWebMessageAsJson(msg.ToJsonString()); }
         catch (Exception) { /* страница ещё грузится — сообщение не критично */ }
     }
 
@@ -719,13 +759,14 @@ public sealed partial class EditorPage : Page
 
     private void Print_Click(object sender, RoutedEventArgs e)
     {
+        if (!WebReady) return;
         try { Core.ShowPrintUI(CoreWebView2PrintDialogKind.System); }
         catch (Exception ex) { ShowError(ex.Message); }
     }
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || !WebReady) return;
         SaveNow();
         SetBusy(true, L.Exporting);
         var dir = Store.ExportFolder(_issue);
@@ -792,6 +833,7 @@ public sealed partial class EditorPage : Page
     /// <summary>Снимок одной страницы через DevTools: только сама полоса, в заданном масштабе.</summary>
     private async Task CapturePageAsync(int index, double scale, string path)
     {
+        if (!WebReady) return;
         var raw = await Core.ExecuteScriptAsync($"JSON.stringify(window.gz.pageRect({index}))");
         var rectJson = JsonSerializer.Deserialize<string>(raw);
         if (string.IsNullOrEmpty(rectJson) || rectJson == "null") return;

@@ -9,13 +9,11 @@ public partial class App : Application
 
     public App()
     {
-        // Данные WebView2 — в профиле пользователя, а не рядом с .exe (папка программы может быть только для чтения)
-        Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER",
-            Path.Combine(AppServices.DataFolder, "WebView2"));
         AppServices.Initialize();
         AppServices.Log($"Start {typeof(App).Assembly.GetName().Version}, OS {Environment.OSVersion}");
         InitializeComponent();
         UnhandledException += (_, e) => AppServices.Log("Unhandled: " + e.Exception);
+        AppServices.CleanOldWebViewFolders();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)

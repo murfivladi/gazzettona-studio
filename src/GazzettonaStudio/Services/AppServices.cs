@@ -75,6 +75,30 @@ public static class AppServices
         catch (Exception) { /* журнал не должен ронять приложение */ }
     }
 
+    /// <summary>
+    /// Своя папка данных WebView2 для каждого запуска: зависший процесс браузера от прошлого запуска
+    /// не сможет заблокировать новый. Старые папки удаляются при старте (занятые — пропускаются).
+    /// </summary>
+    public static string WebViewFolder(string suffix = "") =>
+        Path.Combine(DataFolder, "WebView2", Environment.ProcessId + suffix);
+
+    public static void CleanOldWebViewFolders()
+    {
+        var root = Path.Combine(DataFolder, "WebView2");
+        if (!Directory.Exists(root)) return;
+        foreach (var dir in Directory.GetDirectories(root))
+        {
+            if (Path.GetFileName(dir).StartsWith(Environment.ProcessId.ToString(), StringComparison.Ordinal)) continue;
+            try { Directory.Delete(dir, recursive: true); }
+            catch (Exception) { /* папка занята живым процессом — оставим */ }
+        }
+        // файлы старой общей папки (до версии 0.2.1) лежали прямо в корне
+        foreach (var file in Directory.GetFiles(root))
+        {
+            try { File.Delete(file); } catch (Exception) { }
+        }
+    }
+
     /// <summary>Сообщение, которое редактор покажет после перехода (например, ошибки мастера).</summary>
     public static string? PendingMessage { get; set; }
 
