@@ -30,6 +30,7 @@ public sealed partial class SettingsPage : Page
         LimitBox.Value = s.IssueLimitRub;
         UiLangBox.SelectedIndex = s.UiLanguage == "it" ? 1 : 0;
         KeyStatus.Text = AppServices.HasApiKey ? L.KeySaved : "";
+        VersionText.Text = $"{L.Version} {Updater.CurrentVersion}";
         _loading = false;
     }
 
@@ -147,6 +148,32 @@ public sealed partial class SettingsPage : Page
         AppServices.Settings.IssuesFolder = folder.Path;
         AppServices.SaveSettings();
         FolderText.Text = folder.Path;
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Updater.IsInstalled)
+        {
+            UpdateText.Text = L.PortableNoUpdates;
+            return;
+        }
+        UpdateText.Text = L.Checking;
+        await Updater.CheckAsync();
+        if (Updater.PendingVersion is not { } version)
+        {
+            UpdateText.Text = L.UpToDate;
+            return;
+        }
+        UpdateText.Text = $"{L.UpdateAvailable}: {version}. {L.Downloading}…";
+        try
+        {
+            await Updater.ApplyAsync(p => DispatcherQueue.TryEnqueue(() => UpdateText.Text = $"{L.Downloading} {p}%"));
+        }
+        catch (Exception ex)
+        {
+            AppServices.Log("Update failed: " + ex);
+            UpdateText.Text = $"{L.Error}: {ex.Message}";
+        }
     }
 
     private void OpenLog_Click(object sender, RoutedEventArgs e)

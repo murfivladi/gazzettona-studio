@@ -35,6 +35,7 @@ public sealed partial class ArchivePage : Page
         App.MainWindow?.SetPaneVisible(true);
         Reload();
         LoadBalance();
+        CheckUpdates();
     }
 
     private void Reload()
@@ -78,6 +79,33 @@ public sealed partial class ArchivePage : Page
     {
         var issue = AppServices.Store.CreateNew();
         App.MainWindow?.OpenEditor(issue.Id);
+    }
+
+    private async void CheckUpdates()
+    {
+        if (!Updater.Checked) await Updater.CheckAsync();
+        if (Updater.PendingVersion is not { } version) return;
+
+        var button = new Button { Content = L.UpdateNow };
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            try
+            {
+                await Updater.ApplyAsync(p => DispatcherQueue.TryEnqueue(() => UpdateBar.Message = $"{L.Downloading} {p}%"));
+            }
+            catch (Exception ex)
+            {
+                AppServices.Log("Update failed: " + ex);
+                UpdateBar.Severity = InfoBarSeverity.Error;
+                UpdateBar.Message = ex.Message;
+                button.IsEnabled = true;
+            }
+        };
+        UpdateBar.Title = L.UpdateAvailable;
+        UpdateBar.Message = $"{Updater.CurrentVersion} → {version}";
+        UpdateBar.ActionButton = button;
+        UpdateBar.IsOpen = true;
     }
 
     private async void LoadBalance()

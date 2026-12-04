@@ -147,4 +147,14 @@ public static class L
     public static string OpenLog => T("Открыть журнал", "Apri registro");
     public static string WebViewStarting => T("Запускаю встроенный браузер…", "Avvio del browser integrato…");
     public static string WebViewSafeMode => T("Пробую запустить браузер без ускорения видеокартой…", "Provo ad avviare il browser senza accelerazione grafica…");
+
+    // Обновления
+    public static string Version => T("Версия", "Versione");
+    public static string CheckUpdates => T("Проверить обновления", "Cerca aggiornamenti");
+    public static string UpdateAvailable => T("Доступна новая версия", "Nuova versione disponibile");
+    public static string UpdateNow => T("Обновить и перезапустить", "Aggiorna e riavvia");
+    public static string Downloading => T("Скачиваю", "Scarico");
+    public static string Checking => T("Проверяю…", "Controllo…");
+    public static string UpToDate => T("У вас последняя версия.", "Hai l'ultima versione.");
+    public static string PortableNoUpdates => T("Это копия из zip-архива — она не обновляется сама. Установите программу через GazzettonaStudio-win-Setup.exe из релизов на GitHub.", "Questa è una copia dallo zip e non si aggiorna da sola. Installa il programma con GazzettonaStudio-win-Setup.exe dalle release su GitHub.");
 }

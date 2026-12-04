@@ -10,8 +10,11 @@
     <Grid Padding="32,24,32,0" RowSpacing="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <InfoBar x:Name="UpdateBar" Grid.Row="1" IsOpen="False" IsClosable="True" Severity="Informational" />
 
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
@@ -53,12 +56,12 @@
             </SplitButton>
         </Grid>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="{x:Bind services:L.EmptyArchive}"
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="{x:Bind services:L.EmptyArchive}"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
 
         <GridView
             x:Name="Issues"
-            Grid.Row="1"
+            Grid.Row="2"
             SelectionMode="None"
             IsItemClickEnabled="True"
             ItemClick="Issues_ItemClick"

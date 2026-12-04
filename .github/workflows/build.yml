@@ -3,7 +3,6 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -22,25 +21,51 @@ jobs:
       - run: dotnet test tests/GazzettonaStudio.Core.Tests/GazzettonaStudio.Core.Tests.csproj -c Release
 
   build:
-    name: Сборка .exe (win-x64)
+    name: Сборка, установщик и релиз
     runs-on: windows-latest
     needs: test
+    env:
+      # 0.3.<номер сборки>: каждая сборка из main — новая версия для автообновления
+      APP_VERSION: 0.3.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
       - name: Publish
-        run: dotnet publish src/GazzettonaStudio/GazzettonaStudio.csproj -c Release -r win-x64 -p:Platform=x64 -o out/GazzettonaStudio
-      - name: Zip
+        run: dotnet publish src/GazzettonaStudio/GazzettonaStudio.csproj -c Release -r win-x64 -p:Platform=x64 -p:Version=${{ env.APP_VERSION }} -o out/GazzettonaStudio
+
+      - name: Portable zip
         shell: pwsh
-        run: Compress-Archive -Path out/GazzettonaStudio/* -DestinationPath out/GazzettonaStudio-win-x64.zip
+        run: Compress-Archive -Path out/GazzettonaStudio/* -DestinationPath out/GazzettonaStudio-win-x64-portable.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: GazzettonaStudio-win-x64
-          path: out/GazzettonaStudio-win-x64.zip
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: out/GazzettonaStudio-win-x64.zip
+          path: out/GazzettonaStudio-win-x64-portable.zip
+
+      - name: Install vpk
+        if: github.event_name != 'pull_request'
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Previous release (for delta updates)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} -o Releases
+
+      - name: Pack installer
+        if: github.event_name != 'pull_request'
+        run: >
+          vpk pack --packId GazzettonaStudio --packVersion ${{ env.APP_VERSION }}
+          --packDir out/GazzettonaStudio --mainExe GazzettonaStudio.exe
+          --packTitle "Gazzettona Studio" --packAuthors "Vlad Editore"
+          --icon src/GazzettonaStudio/Assets/app.ico -o Releases
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        run: >
+          vpk upload github --repoUrl https://github.com/${{ github.repository }}
+          --token ${{ secrets.GITHUB_TOKEN }} --publish
+          --releaseName "Gazzettona Studio ${{ env.APP_VERSION }}" --tag v${{ env.APP_VERSION }}
+          --targetCommitish ${{ github.sha }} -o Releases
