@@ -12,7 +12,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Web.WebView2.Core;
 using Windows.Storage.Pickers;
-using Windows.System;
+
 
 using GzPage = GazzettonaStudio.Core.Page;
 using Page = Microsoft.UI.Xaml.Controls.Page;
@@ -587,7 +587,7 @@ public sealed partial class EditorPage : Page
 
     private async void ChatBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter) return;
+        if (e.Key != Windows.System.VirtualKey.Enter) return;
         e.Handled = true;
         await SendChatAsync();
     }
