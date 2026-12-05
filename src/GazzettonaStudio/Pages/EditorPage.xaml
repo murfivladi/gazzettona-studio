@@ -43,6 +43,9 @@
                           SelectionChanged="MastheadBox_SelectionChanged" />
                 <ComboBox x:Name="ThemeBox" PlaceholderText="{x:Bind services:L.Theme}" MinWidth="130"
                           SelectionChanged="ThemeBox_SelectionChanged" />
+                <ToggleButton x:Name="ThemeEditorButton" Click="ThemeEditor_Click" Width="40" Height="32" Padding="0">
+                    <FontIcon Glyph="&#xE790;" FontSize="16" />
+                </ToggleButton>
             </StackPanel>
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -162,6 +165,7 @@
             <ScrollViewer Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                           Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <StackPanel Padding="16" Spacing="12">
+                    <StackPanel x:Name="ThemeEditorPanel" Spacing="10" Visibility="Collapsed" />
                     <TextBlock x:Name="BlockTitle" Text="{x:Bind services:L.Block}" Style="{StaticResource SubtitleTextBlockStyle}" />
                     <TextBlock x:Name="NoBlockText" Text="{x:Bind services:L.NoBlock}" TextWrapping="Wrap"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

@@ -25,6 +25,8 @@ public interface IAgentHost
     Task<string> MakeCrosswordAsync(Block block, string theme, CancellationToken ct);
     Task<string> ExportAsync(CancellationToken ct);
     IReadOnlyList<string> LayoutWarnings();
+    IReadOnlyList<CustomTheme> ThemeLibrary();
+    void SaveThemeToLibrary(CustomTheme theme);
     void AddMemoryNote(string note);
     IReadOnlyList<Persona> Personas();
 }
@@ -146,6 +148,7 @@ public sealed class IssueAgent
         };
         var langs = new[] { Lang.It, Lang.Ru };
         var themes = Themes.All.Select(t => t.Id).ToArray();
+        var fonts = Fonts.All.Select(f => f.Name).ToArray();
         return new JsonArray(
             Fn("get_issue", "Обзор выпуска: страницы, блоки (id, рубрика, ширина, заголовки на обоих языках, картинка, игра), тема, шапка.", new JsonObject()),
             Fn("get_block", "Полные тексты блока на обоих языках.", new JsonObject { ["block_id"] = P("string", "id блока") }, "block_id"),
@@ -177,7 +180,25 @@ public sealed class IssueAgent
             Fn("add_page", "Добавить пустую страницу.", new JsonObject { ["position"] = P("integer", "номер новой страницы с 1 (по умолчанию в конец)") }),
             Fn("delete_page", "Удалить страницу со всеми блоками.", new JsonObject { ["page"] = P("integer", "страница с 1") }, "page"),
             Fn("set_theme", "Тема оформления выпуска или одной страницы.",
-                new JsonObject { ["theme"] = P("string", "тема", themes), ["page"] = P("integer", "страница с 1; без неё — весь выпуск") }, "theme"),
+                new JsonObject { ["theme"] = P("string", "id темы: встроенная (" + string.Join(", ", themes) + ") или своя my-… из get_issue"), ["page"] = P("integer", "страница с 1; без неё — весь выпуск") }, "theme"),
+            Fn("design_theme", "Создать свою тему оформления или изменить существующую свою (id начинается с my-): цвета, шрифты, размеры. Тема сохраняется в библиотеку и может сразу применяться к выпуску или странице. Передавай только то, что меняешь. Для кириллицы выбирай шрифты с поддержкой русского (Bebas Neue, Abril Fatface, Libre Baskerville, UnifrakturMaguntia — только латиница).",
+                new JsonObject
+                {
+                    ["id"] = P("string", "id своей темы для правки; без него — новая"),
+                    ["name"] = P("string", "название"),
+                    ["base"] = P("string", "встроенная тема-основа (линейки, характер)", themes),
+                    ["paper"] = P("string", "цвет бумаги #RRGGBB"), ["ink"] = P("string", "цвет текста #RRGGBB"),
+                    ["accent"] = P("string", "акцентный цвет #RRGGBB"), ["highlight"] = P("string", "плашка под рубрикой #RRGGBB или пусто"),
+                    ["head_font"] = P("string", "шрифт заголовков", fonts), ["body_font"] = P("string", "шрифт текста", fonts),
+                    ["kicker_font"] = P("string", "шрифт рубрик", fonts), ["masthead_font"] = P("string", "шрифт названия газеты в шапке", fonts),
+                    ["head_weight"] = P("integer", "насыщенность заголовков: 400, 700 или 900"),
+                    ["head_italic"] = P("boolean", "курсив в заголовках"), ["head_uppercase"] = P("boolean", "заголовки капсом"),
+                    ["head_scale"] = P("number", "масштаб заголовков 0.6–1.6"), ["body_scale"] = P("number", "масштаб текста 0.8–1.3"),
+                    ["rule"] = P("string", "линейки", new[] { "double", "solid", "thick", "none" }),
+                    ["lead_align"] = P("string", "выравнивание главного заголовка", new[] { "left", "center" }),
+                    ["apply"] = P("string", "куда применить", new[] { "issue", "page", "none" }),
+                    ["page"] = P("integer", "страница с 1 для apply=page")
+                }),
             Fn("set_masthead", "Шапка выпуска.", new JsonObject { ["masthead"] = P("string", "шапка", Mastheads.All.Select(m => m.Id).ToArray()) }, "masthead"),
             Fn("set_issue_text", "Девиз или шуточная цена в шапке.",
                 new JsonObject { ["field"] = P("string", "поле", new[] { "motto", "price" }), ["lang"] = P("string", "язык", langs), ["value"] = P("string", "текст") }, "field", "lang", "value"),
@@ -299,11 +320,48 @@ public sealed class IssueAgent
             case "set_theme":
             {
                 var theme = Str(a["theme"]);
-                if (!Themes.All.Any(t => t.Id == theme)) return "Ошибка: неизвестная тема";
+                if (!ThemeCatalog.Exists(Issue, theme) && _host.ThemeLibrary().FirstOrDefault(t => t.Id == theme) is { } lib)
+                    ThemeCatalog.Put(Issue, lib);
+                if (!ThemeCatalog.Exists(Issue, theme)) return "Ошибка: неизвестная тема";
                 if (a["page"] != null) PageAt(a, "page").ThemeId = theme;
                 else Issue.ThemeId = theme!;
                 Changed = true;
                 return "ok";
+            }
+            case "design_theme":
+            {
+                var id = Str(a["id"]);
+                var t = (id == null ? null : ThemeCatalog.Custom(Issue, id) ?? _host.ThemeLibrary().FirstOrDefault(x => x.Id == id))?.Clone()
+                        ?? CustomTheme.From(Str(a["base"]) ?? Themes.Moderna);
+                if (id == null) t.Id = "my-" + Guid.NewGuid().ToString("N")[..6];
+                if (Str(a["name"]) is string n) t.Name = n;
+                if (Str(a["base"]) is string b) t.BaseId = b;
+                if (Str(a["paper"]) is string paper) t.Paper = paper;
+                if (Str(a["ink"]) is string ink) t.Ink = ink;
+                if (Str(a["accent"]) is string acc) t.Accent = acc;
+                if (a["highlight"] != null) t.Highlight = Str(a["highlight"]) ?? "";
+                if (Str(a["head_font"]) is string hf) t.HeadFont = hf;
+                if (Str(a["body_font"]) is string bf) t.BodyFont = bf;
+                if (Str(a["kicker_font"]) is string kf) t.KickerFont = kf;
+                if (Str(a["masthead_font"]) is string mf) t.MastheadFont = mf.Length == 0 ? null : mf;
+                if (Int(a["head_weight"]) is int hw) t.HeadWeight = hw;
+                if (Bool(a["head_italic"]) is bool hi) t.HeadItalic = hi;
+                if (Bool(a["head_uppercase"]) is bool hu) t.HeadUppercase = hu;
+                if (Num(a["head_scale"]) is double hs) t.HeadScale = hs;
+                if (Num(a["body_scale"]) is double bs) t.BodyScale = bs;
+                if (Str(a["rule"]) is string rule) t.Rule = rule;
+                if (Str(a["lead_align"]) is string la) t.LeadAlign = la;
+                t.Normalize();
+                _host.SaveThemeToLibrary(t);
+                var inIssue = ThemeCatalog.Custom(Issue, t.Id) != null;
+                switch (Str(a["apply"]))
+                {
+                    case "page": ThemeCatalog.Put(Issue, t); PageAt(a, "page").ThemeId = t.Id; break;
+                    case "none": if (inIssue) ThemeCatalog.Put(Issue, t); break;
+                    default: ThemeCatalog.Put(Issue, t); Issue.ThemeId = t.Id; break;
+                }
+                Changed = true;
+                return $"ok, тема {t.Id} «{t.Name}»";
             }
             case "set_masthead":
             {
@@ -393,7 +451,9 @@ public sealed class IssueAgent
         return new JsonObject
         {
             ["number"] = Issue.Number, ["date"] = Issue.Date.ToString("yyyy-MM-dd"),
-            ["theme"] = Issue.ThemeId, ["masthead"] = Issue.MastheadId,
+            ["theme"] = Issue.ThemeId,
+            ["custom_themes"] = new JsonArray(Issue.CustomThemes.Concat(_host.ThemeLibrary()).GroupBy(t => t.Id).Select(g => (JsonNode)$"{g.Key}: {g.First().Name}").ToArray()),
+            ["masthead"] = Issue.MastheadId,
             ["motto_it"] = Issue.Motto.It, ["price_it"] = Issue.Price.It,
             ["pages"] = pages
         }.ToJsonString(JsonOpts);
@@ -425,6 +485,9 @@ public sealed class IssueAgent
     }
 
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static bool? Bool(JsonNode? n) =>
+        n is JsonValue v ? (v.TryGetValue<bool>(out var b) ? b : v.TryGetValue<string>(out var s) && bool.TryParse(s, out b) ? b : null) : null;
 
     private static double? Num(JsonNode? n)
     {

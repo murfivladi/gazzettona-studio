@@ -45,6 +45,8 @@ public sealed class Issue
     public WeatherInfo? Weather { get; set; }
     /// <summary>Сколько рублей Polza потрачено на этот выпуск.</summary>
     public double SpentRub { get; set; }
+    /// <summary>Свои темы, использованные в выпуске (копии из библиотеки).</summary>
+    public List<CustomTheme> CustomThemes { get; set; } = new();
 
     [JsonIgnore]
     public IEnumerable<Block> AllBlocks => Pages.SelectMany(p => p.Blocks);

@@ -47,6 +47,9 @@ public class AgentTests
         public Task<string> MakeCrosswordAsync(Block block, string theme, CancellationToken ct) => Task.FromResult("ok");
         public Task<string> ExportAsync(CancellationToken ct) => Task.FromResult("ok, экспорт");
         public IReadOnlyList<string> LayoutWarnings() => new[] { "стр. 1: текст не влезает" };
+        public List<CustomTheme> Library { get; } = new();
+        public IReadOnlyList<CustomTheme> ThemeLibrary() => Library;
+        public void SaveThemeToLibrary(CustomTheme theme) { Library.RemoveAll(t => t.Id == theme.Id); Library.Add(theme.Clone()); }
         public void AddMemoryNote(string note) => Notes.Add(note);
         public IReadOnlyList<Persona> Personas() => new List<Persona>();
     }

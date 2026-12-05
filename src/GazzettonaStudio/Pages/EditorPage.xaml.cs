@@ -114,9 +114,8 @@ public sealed partial class EditorPage : Page, IAgentHost
 
         MastheadBox.ItemsSource = Mastheads.All.Select(m => m.Name).ToList();
         MastheadBox.SelectedIndex = Math.Max(0, IndexOf(Mastheads.All, _issue.MastheadId));
-        ThemeBox.ItemsSource = Themes.All.Select(t => t.Name).ToList();
-        ThemeBox.SelectedIndex = Math.Max(0, IndexOf(Themes.All, _issue.ThemeId));
-        PageThemeBox.ItemsSource = new[] { L.AsIssue }.Concat(Themes.All.Select(t => t.Name)).ToList();
+        RefreshThemeLists();
+        ToolTipService.SetToolTip(ThemeEditorButton, L.ThemeEditor);
         SpanBox.ItemsSource = new[] { $"1 {L.Columns}", $"2 {L.Columns}", $"3 {L.Columns}" };
 
         ToolTipService.SetToolTip(MastheadBox, L.Masthead);
@@ -381,6 +380,7 @@ public sealed partial class EditorPage : Page, IAgentHost
     /// <summary>Изменение структуры: сохранить, обновить списки и перерисовать полосу.</summary>
     private async Task CommitStructureAsync()
     {
+        RefreshThemeLists();
         SaveNow();
         RefreshPages();
         UpdateBlockPanel();
@@ -424,7 +424,7 @@ public sealed partial class EditorPage : Page, IAgentHost
         if (_issue.Pages.Count == 0) return;
         FreeSwitch.IsOn = _issue.Pages[_currentPage].Free;
         var themeId = _issue.Pages[_currentPage].ThemeId;
-        PageThemeBox.SelectedIndex = themeId == null ? 0 : IndexOf(Themes.All, themeId) + 1;
+        PageThemeBox.SelectedIndex = themeId == null ? 0 : IndexOf(_themes, themeId) + 1;
     }
 
     private void PagesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -436,7 +436,8 @@ public sealed partial class EditorPage : Page, IAgentHost
     private async void PageThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || PageThemeBox.SelectedIndex < 0 || _issue.Pages.Count == 0) return;
-        _issue.Pages[_currentPage].ThemeId = PageThemeBox.SelectedIndex == 0 ? null : Themes.All[PageThemeBox.SelectedIndex - 1].Id;
+        _issue.Pages[_currentPage].ThemeId = PageThemeBox.SelectedIndex == 0 ? null : UseTheme(_themes[PageThemeBox.SelectedIndex - 1].Id);
+        ThemeCatalog.Prune(_issue);
         await CommitStructureAsync();
     }
 
@@ -545,6 +546,12 @@ public sealed partial class EditorPage : Page, IAgentHost
         BlockPanel.Visibility = block == null ? Visibility.Collapsed : Visibility.Visible;
         NoBlockText.Visibility = block == null ? Visibility.Visible : Visibility.Collapsed;
         TranslateButton.Content = $"{L.TranslateTo} {(_lang == Lang.It ? "RU" : "IT")}";
+        if (_themeEditorOpen)
+        {
+            BlockTitle.Visibility = BlockPanel.Visibility = NoBlockText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        BlockTitle.Visibility = Visibility.Visible;
         if (block == null)
         {
             BlockTitle.Text = L.Block;
@@ -679,7 +686,8 @@ public sealed partial class EditorPage : Page, IAgentHost
     private async void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || ThemeBox.SelectedIndex < 0) return;
-        _issue.ThemeId = Themes.All[ThemeBox.SelectedIndex].Id;
+        _issue.ThemeId = UseTheme(_themes[ThemeBox.SelectedIndex].Id);
+        ThemeCatalog.Prune(_issue);
         await CommitStructureAsync();
     }
 
@@ -831,7 +839,7 @@ public sealed partial class EditorPage : Page, IAgentHost
                 _currentPage = Math.Min(_currentPage, Math.Max(0, _issue.Pages.Count - 1));
                 _loading = true;
                 MastheadBox.SelectedIndex = Math.Max(0, IndexOf(Mastheads.All, _issue.MastheadId));
-                ThemeBox.SelectedIndex = Math.Max(0, IndexOf(Themes.All, _issue.ThemeId));
+                RefreshThemeLists();
                 _loading = false;
                 await CommitStructureAsync();
             }
@@ -910,6 +918,9 @@ public sealed partial class EditorPage : Page, IAgentHost
             return $"стр. {w.Page + 1}, блок {w.Block} ({b?.Headline.Get(_lang)}): {(w.Kind == "overflow" ? "текст не влезает" : "пустой блок")}";
         }).ToList();
     }
+
+    IReadOnlyList<CustomTheme> IAgentHost.ThemeLibrary() => AppServices.Redazione.LoadThemes();
+    void IAgentHost.SaveThemeToLibrary(CustomTheme theme) => AppServices.Redazione.UpsertTheme(theme);
 
     void IAgentHost.AddMemoryNote(string note)
     {
@@ -1141,7 +1152,7 @@ public sealed partial class EditorPage : Page, IAgentHost
         SaveNow();
         _loading = true;
         MastheadBox.SelectedIndex = Math.Max(0, IndexOf(Mastheads.All, _issue.MastheadId));
-        ThemeBox.SelectedIndex = Math.Max(0, IndexOf(Themes.All, _issue.ThemeId));
+        RefreshThemeLists();
         _loading = false;
         UpdateWeatherText();
         UpdateCost();

@@ -30,7 +30,13 @@ public static class Renderer
         sb.Append("<!doctype html><html lang=\"").Append(lang).Append("\"><head><meta charset=\"utf-8\">");
         sb.Append("<title>").Append(E($"La Gazzettona · N. {issue.Number}")).Append("</title>");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(FontsUrl)).Append("\">");
-        sb.Append("<style>").Append(Css.Base).Append(Css.Themes).Append(Css.Mastheads).Append("</style>");
+        // шрифты своих тем — отдельными ссылками, чтобы один неудачный не ломал остальные
+        foreach (var param in issue.CustomThemes.SelectMany(t => t.FontNames()).Distinct()
+                     .Select(n => Fonts.Get(n).GoogleParam).Where(p => p != null).Distinct())
+            sb.Append("<link rel=\"stylesheet\" href=\"").Append(E("https://fonts.googleapis.com/css2?" + param + "&display=swap")).Append("\">");
+        sb.Append("<style>").Append(Css.Base).Append(Css.Themes).Append(Css.Mastheads);
+        foreach (var t in issue.CustomThemes) sb.Append(t.ToCss());
+        sb.Append("</style>");
         sb.Append("</head><body class=\"").Append(options.Editable ? "editable" : "static").Append("\">");
 
         for (int i = 0; i < issue.Pages.Count; i++)
@@ -45,7 +51,7 @@ public static class Renderer
     private static void RenderPage(StringBuilder sb, Issue issue, Page page, int index, string lang, RenderOptions o)
     {
         var theme = page.ThemeId ?? issue.ThemeId;
-        sb.Append("<section class=\"page theme-").Append(E(theme)).Append("\" data-page=\"").Append(E(page.Id))
+        sb.Append("<section class=\"page ").Append(E(ThemeCatalog.PageClass(issue, theme))).Append("\" data-page=\"").Append(E(page.Id))
           .Append("\" data-index=\"").Append(index).Append("\">");
 
         if (index == 0) RenderMasthead(sb, issue, lang, o);

@@ -103,6 +103,7 @@ public static class IssueFactory
             Number = number,
             Date = DateTime.Today,
             ThemeId = source.ThemeId,
+            CustomThemes = source.CustomThemes.Select(t => t.Clone()).ToList(),
             MastheadId = source.MastheadId,
             Motto = source.Motto.Clone(),
             Price = source.Price.Clone(),

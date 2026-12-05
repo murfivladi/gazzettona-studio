@@ -67,6 +67,26 @@ public sealed class EditorialStore
     private string PersonasPath => Path.Combine(Folder, "personas.json");
     private string MemoryPath => Path.Combine(Folder, "memory.json");
     private string NotesPath => Path.Combine(Folder, "notes.json");
+    private string ThemesPath => Path.Combine(Folder, "themes.json");
+
+    /// <summary>Библиотека своих тем — общая для всех выпусков.</summary>
+    public List<CustomTheme> LoadThemes() => Read<List<CustomTheme>>(ThemesPath) ?? new List<CustomTheme>();
+    public void SaveThemes(List<CustomTheme> themes) => Write(ThemesPath, themes);
+
+    public void UpsertTheme(CustomTheme theme)
+    {
+        theme.Normalize();
+        var all = LoadThemes();
+        var i = all.FindIndex(t => t.Id == theme.Id);
+        if (i >= 0) all[i] = theme.Clone(); else all.Add(theme.Clone());
+        SaveThemes(all);
+    }
+
+    public void DeleteTheme(string id)
+    {
+        var all = LoadThemes();
+        if (all.RemoveAll(t => t.Id == id) > 0) SaveThemes(all);
+    }
     public string PhotosFolder => Path.Combine(Folder, "photos");
 
     public EditorialStore(string folder) => Folder = folder;
