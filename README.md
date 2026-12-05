@@ -80,11 +80,7 @@ dotnet publish src/GazzettonaStudio/GazzettonaStudio.csproj -c Release -r win-x6
 - `src/GazzettonaStudio`: WinUI 3 (Windows App SDK 1.8). Архив, редактор с WebView2, настройки.
 - `tests/GazzettonaStudio.Core.Tests`: тесты ядра.
 
-## Дальше (версия 3)
+## Дальше
 
-- **Версия 3:**
-  - свободный холст;
-  - редактор тем и шрифтов;
-  - игры (кроссворд, судоку) с переносом ответов в следующий выпуск;
-  - персонажи и память редакции;
-
+- свободный холст (блоки можно двигать и тянуть мышью);
+- редактор тем и шрифтов.
