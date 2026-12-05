@@ -81,6 +81,23 @@ public sealed class PolzaClient
         return ParseModels(text);
     }
 
+    /// <summary>Один шаг чата с инструментами (OpenAI tool calling). Возвращает сообщение ассистента целиком.</summary>
+    public async Task<JsonObject> ChatWithToolsAsync(string model, JsonArray messages, JsonArray tools, CancellationToken ct = default)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = model,
+            ["temperature"] = 0.4,
+            ["messages"] = messages.DeepClone(),
+            ["tools"] = tools.DeepClone(),
+            ["tool_choice"] = "auto"
+        };
+        var json = await SendJsonAsync(HttpMethod.Post, "chat/completions", body, ct).ConfigureAwait(false);
+        ReportCost(json);
+        var msg = At(At(json, "choices") is JsonArray c && c.Count > 0 ? c[0] : null, "message") as JsonObject;
+        return msg?.DeepClone() as JsonObject ?? throw new PolzaException("Пустой ответ модели");
+    }
+
     /// <summary>Генерация картинки. Возвращает байты изображения (PNG/JPEG/WebP).</summary>
     public async Task<byte[]> GenerateImageAsync(string model, string prompt, CancellationToken ct = default)
     {

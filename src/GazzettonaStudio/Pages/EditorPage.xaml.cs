@@ -19,7 +19,7 @@ using Page = Microsoft.UI.Xaml.Controls.Page;
 
 namespace GazzettonaStudio.Pages;
 
-public sealed partial class EditorPage : Page
+public sealed partial class EditorPage : Page, IAgentHost
 {
     private const string IssueHost = "issue.gazzettona";
     private const string AppHost = "app.gazzettona";
@@ -39,6 +39,8 @@ public sealed partial class EditorPage : Page
     private DispatcherQueueTimer? _saveTimer;
     private DateTime _lastSnapshot = DateTime.MinValue;
     private bool _limitWarned;
+    private IssueAgent? _agent;
+    private CancellationTokenSource? _agentCts;
 
     private IssueStore Store => AppServices.Store;
     private WebView2? _web;
@@ -700,24 +702,153 @@ public sealed partial class EditorPage : Page
         await SendChatAsync();
     }
 
+    /// <summary>Агент: модель сама вызывает инструменты редактора, пока не решит задачу.</summary>
     private async Task SendChatAsync()
     {
         var text = ChatBox.Text.Trim();
-        if (text.Length == 0) return;
+        if (text.Length == 0 || _busy) return;
+        var polza = AppServices.CreatePolza(AddCost);
+        if (polza == null) { ShowError(L.NoKey); return; }
+
         ChatBox.Text = "";
-        await RunAiAsync(text, (ai, b) => ai.RewriteAsync(_issue, b, _lang, text));
+        _agent ??= new IssueAgent(new PolzaToolModel(polza, AppServices.Settings.TextModel), this, _issue,
+            AppServices.Redazione.LoadContext());
+        _agent.Issue = _issue;
+        AddChat($"{L.You}: {text}", isUser: true);
+        SaveNow();
+        Snapshot(); // откатить работу агента можно через «Историю»
+
+        _agentCts = new CancellationTokenSource();
+        SetBusy(true, L.AgentWorking);
+        SendButton.IsEnabled = false;
+        StopButton.Visibility = Visibility.Visible;
+        try
+        {
+            var answer = await _agent.RunAsync(text, _lang, _selectedBlockId,
+                step => AddChat($"   ⚙ {ToolLabel(step.Tool)}{(step.Result.StartsWith("Ошибка") ? " — " + step.Result : "")}", isUser: false, muted: true),
+                _agentCts.Token);
+            AddChat($"{L.Agent}: {answer}", isUser: false);
+        }
+        catch (OperationCanceledException)
+        {
+            AddChat(L.AgentStopped, isUser: false, muted: true);
+        }
+        catch (Exception ex)
+        {
+            AppServices.Log("Agent failed: " + ex);
+            ShowError(ex is PolzaException { StatusCode: 400 } ? $"{ex.Message}\n{L.AgentModelHint}" : ex.Message);
+        }
+        finally
+        {
+            if (_agent.Changed)
+            {
+                if (_selectedBlockId != null && _issue.FindBlock(_selectedBlockId) == null) _selectedBlockId = null;
+                _currentPage = Math.Min(_currentPage, Math.Max(0, _issue.Pages.Count - 1));
+                _loading = true;
+                MastheadBox.SelectedIndex = Math.Max(0, IndexOf(Mastheads.All, _issue.MastheadId));
+                ThemeBox.SelectedIndex = Math.Max(0, IndexOf(Themes.All, _issue.ThemeId));
+                _loading = false;
+                await CommitStructureAsync();
+            }
+            StopButton.Visibility = Visibility.Collapsed;
+            SendButton.IsEnabled = true;
+            SetBusy(false);
+            _agentCts.Dispose();
+            _agentCts = null;
+        }
     }
 
-    private void AddChat(string text, bool isUser)
+    private void Stop_Click(object sender, RoutedEventArgs e) => _agentCts?.Cancel();
+
+    private void ClearChat_Click(object sender, RoutedEventArgs e)
     {
-        ChatList.Items.Add(new TextBlock
+        _agent?.ResetConversation();
+        ChatList.Items.Clear();
+    }
+
+    private static string ToolLabel(string tool) => tool switch
+    {
+        "get_issue" => L.Language == "it" ? "legge il numero" : "читает выпуск",
+        "get_block" => L.Language == "it" ? "legge un articolo" : "читает материал",
+        "set_block_text" => L.Language == "it" ? "scrive il testo" : "пишет текст",
+        "add_block" => L.Language == "it" ? "aggiunge un blocco" : "добавляет блок",
+        "delete_block" => L.Language == "it" ? "elimina un blocco" : "удаляет блок",
+        "move_block" => L.Language == "it" ? "sposta un blocco" : "переносит блок",
+        "set_block_span" => L.Language == "it" ? "cambia larghezza" : "меняет ширину",
+        "add_page" => L.Language == "it" ? "aggiunge una pagina" : "добавляет страницу",
+        "delete_page" => L.Language == "it" ? "elimina una pagina" : "удаляет страницу",
+        "set_theme" => L.Language == "it" ? "cambia tema" : "меняет тему",
+        "set_masthead" => L.Language == "it" ? "cambia testata" : "меняет шапку",
+        "set_issue_text" => L.Language == "it" ? "cambia la testata" : "правит шапку",
+        "generate_image" => L.Language == "it" ? "disegna un'immagine" : "рисует картинку",
+        "remove_image" => L.Language == "it" ? "toglie l'immagine" : "убирает картинку",
+        "make_crossword" => L.Language == "it" ? "compone il cruciverba" : "составляет кроссворд",
+        "make_sudoku" => L.Language == "it" ? "genera il sudoku" : "делает судоку",
+        "remove_game" => L.Language == "it" ? "toglie il gioco" : "убирает игру",
+        "get_layout_warnings" => L.Language == "it" ? "controlla l'impaginazione" : "проверяет вёрстку",
+        "get_personas" => L.Language == "it" ? "guarda i personaggi" : "смотрит персонажей",
+        "add_memory_note" => L.Language == "it" ? "annota nella memoria" : "записывает в память",
+        "export_issue" => L.Language == "it" ? "esporta" : "экспортирует",
+        _ => tool
+    };
+
+    // ───────────── IAgentHost: то, что агент делает руками редактора ─────────────
+
+    async Task<string> IAgentHost.GenerateImageAsync(Block block, string prompt, CancellationToken ct)
+    {
+        var polza = AppServices.CreatePolza(AddCost) ?? throw new InvalidOperationException(L.NoKey);
+        var bytes = await polza.GenerateImageAsync(AppServices.Settings.ImageModel, AiEditor.FullImagePrompt(block, prompt), ct);
+        block.ImageFile = AppServices.SaveImageBytes(_issue, bytes);
+        return "ok, картинка вставлена";
+    }
+
+    async Task<string> IAgentHost.MakeCrosswordAsync(Block block, string theme, CancellationToken ct)
+    {
+        var ai = AppServices.CreateAi(AddCost) ?? throw new InvalidOperationException(L.NoKey);
+        var game = await GameMaker.CrosswordAsync(ai, _issue, theme, ct);
+        GameMaker.Apply(block, game);
+        return $"ok, слов: it {game.CrosswordIt?.Entries.Count}, ru {game.CrosswordRu?.Entries.Count}";
+    }
+
+    async Task<string> IAgentHost.ExportAsync(CancellationToken ct)
+    {
+        var dir = await ExportCoreAsync();
+        return dir == null ? "Ошибка экспорта" : $"ok, файлы в {dir}";
+    }
+
+    IReadOnlyList<string> IAgentHost.LayoutWarnings()
+    {
+        // перед проверкой полоса должна показывать текущее состояние
+        return _warnings.Select(w =>
+        {
+            var b = _issue.FindBlock(w.Block);
+            return $"стр. {w.Page + 1}, блок {w.Block} ({b?.Headline.Get(_lang)}): {(w.Kind == "overflow" ? "текст не влезает" : "пустой блок")}";
+        }).ToList();
+    }
+
+    void IAgentHost.AddMemoryNote(string note)
+    {
+        var red = AppServices.Redazione;
+        var memory = red.LoadMemory();
+        memory.AddNotes(new[] { note });
+        red.SaveMemory(memory);
+    }
+
+    IReadOnlyList<Persona> IAgentHost.Personas() => AppServices.Redazione.LoadPersonas();
+
+    private void AddChat(string text, bool isUser, bool muted = false)
+    {
+        var tb = new TextBlock
         {
             Text = text,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 6),
+            Margin = new Thickness(0, 0, 0, muted ? 2 : 6),
             FontWeight = isUser ? FontWeights.SemiBold : FontWeights.Normal,
+            FontSize = muted ? 12 : 14,
+            Opacity = muted ? 0.7 : 1.0,
             IsTextSelectionEnabled = true
-        });
+        };
+        ChatList.Items.Add(tb);
     }
 
     private async void TranslateAll_Click(object sender, RoutedEventArgs e)
@@ -770,8 +901,24 @@ public sealed partial class EditorPage : Page
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || !WebReady) return;
-        SaveNow();
         SetBusy(true, L.Exporting);
+        try
+        {
+            var dir = await ExportCoreAsync();
+            if (dir != null)
+            {
+                ShowInfo(L.ExportDoneV2);
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            }
+        }
+        finally { SetBusy(false); }
+    }
+
+    /// <summary>Экспорт без проверки занятости: используется и кнопкой, и агентом. Возвращает папку или null.</summary>
+    private async Task<string?> ExportCoreAsync()
+    {
+        if (!WebReady) return null;
+        SaveNow();
         var dir = Store.ExportFolder(_issue);
         try
         {
@@ -803,18 +950,17 @@ public sealed partial class EditorPage : Page
                 await CapturePageAsync(0, 1.0, Path.Combine(dir, $"{baseName}_cover.png"));
                 if (lang == _lang) await CapturePageAsync(0, 0.4, Store.CoverPath(_issue));
             }
-            ShowInfo(L.ExportDoneV2);
             _ = UpdateMemoryQuietlyAsync();
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            return dir;
         }
         catch (Exception ex)
         {
             ShowError(ex.Message);
+            return null;
         }
         finally
         {
             await RenderAsync();
-            SetBusy(false);
         }
     }
 

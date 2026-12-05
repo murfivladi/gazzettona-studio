@@ -130,6 +130,14 @@ public static class L
     public static string Balance => T("Баланс Polza", "Saldo Polza");
 
     // Экспорт
+    public static string Agent => T("ИИ-агент", "Agente IA");
+    public static string AgentHint => T("Попросите что угодно: переписать статью, добавить полосу, сменить тему, сгенерировать картинку, сделать кроссворд, экспортировать. Агент сам вызывает инструменты редактора; любое действие можно откатить через историю.", "Chiedi qualsiasi cosa: riscrivere un articolo, aggiungere una pagina, cambiare tema, generare un'immagine, fare un cruciverba, esportare. L'agente usa da solo gli strumenti dell'editor; ogni azione si annulla dalla cronologia.");
+    public static string AgentPlaceholder => T("Например: сделай полосу про Этну с картинкой и сократи передовицу", "Es.: fai una pagina sull'Etna con immagine e accorcia l'editoriale");
+    public static string NewConversation => T("Новый разговор", "Nuova conversazione");
+    public static string Stop => T("Стоп", "Stop");
+    public static string AgentWorking => T("Агент работает…", "L'agente lavora…");
+    public static string AgentStopped => T("Агент остановлен.", "Agente fermato.");
+    public static string AgentModelHint => T("Модель должна поддерживать tool calling — выберите такую в настройках (например, GPT-4.1 или Claude).", "Il modello deve supportare il tool calling — sceglilo nelle impostazioni (es. GPT-4.1 o Claude).");
     public static string ExportDoneV2 => T("Готово: PDF для печати, лёгкий PDF и PNG в папке export.", "Fatto: PDF per la stampa, PDF leggero e PNG nella cartella export.");
 
     // Настройки v2
