@@ -20,6 +20,7 @@ public sealed partial class WizardPage : Page
     private bool _busy;
     private bool _saved;
     private bool _limitWarned;
+    private List<QuickNote> _pendingNotes = new();
 
     private IssueStore Store => AppServices.Store;
 
@@ -47,6 +48,10 @@ public sealed partial class WizardPage : Page
                 .SelectMany(i => i.AllBlocks.Take(2).Select(b => b.Headline.Get(AppServices.Settings.EditorLanguage)))
                 .Where(h => !string.IsNullOrWhiteSpace(h)).ToList()
         };
+        _pendingNotes = AppServices.Redazione.PendingNotes();
+        _ctx.Notes = _pendingNotes.Select(n => n.Text).ToList();
+        if (_pendingNotes.Count > 0 && string.IsNullOrWhiteSpace(IdeaBox.Text))
+            IdeaBox.PlaceholderText = string.Format(L.NotesWillBeUsed, _pendingNotes.Count);
         TitleText.Text = $"{L.NewIssue} · {L.IssueN} {_issue.Number}";
         UpdateCost();
         // погода нужна и для вопросов, и для шапки — запрашиваем сразу
@@ -236,6 +241,7 @@ public sealed partial class WizardPage : Page
             GameAnswers.AppendFromPrevious(_issue, Store.Previous(_issue.Number));
             Store.Save(_issue);
             _saved = true;
+            if (_pendingNotes.Count > 0) AppServices.Redazione.MarkNotesUsed(_pendingNotes.Select(n => n.Id), _issue.Number);
 
             // в рубрике «Игры»: первый блок — кроссворд, второй — судоку
             var gameBlocks = _issue.AllBlocks.Where(b => b.Rubric == Rubrics.Games && b.Game == null).ToList();

@@ -12,7 +12,13 @@
             <TextBlock Text="{x:Bind services:L.MemoryHint}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
             <InfoBar x:Name="Info" IsOpen="False" IsClosable="True" />
 
-            <TextBox x:Name="NotesBox" Header="{x:Bind services:L.RunningJokes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" />
+            <TextBlock Text="{x:Bind services:L.QuickNotesHeader}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock x:Name="QuickNotesEmpty" Text="{x:Bind services:L.QuickNotesEmpty}" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel x:Name="QuickNotesPanel" Spacing="6" />
+            <Button Content="{x:Bind services:L.QuickNote}" Click="AddQuickNote_Click" />
+
+            <TextBox x:Name="NotesBox" Margin="0,16,0,0" Header="{x:Bind services:L.RunningJokes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" />
             <Button Content="{x:Bind services:L.Save}" Click="SaveNotes_Click" Style="{StaticResource AccentButtonStyle}" />
 
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">

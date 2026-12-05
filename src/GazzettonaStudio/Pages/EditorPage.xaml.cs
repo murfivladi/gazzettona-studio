@@ -869,6 +869,55 @@ public sealed partial class EditorPage : Page
         await File.WriteAllBytesAsync(path, Convert.FromBase64String(data));
     }
 
+    // ───────────────────────── История версий ─────────────────────────
+
+    private sealed record SnapshotItem(string Path, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private void HistoryFlyout_Opening(object sender, object e)
+    {
+        SaveNow();
+        var items = new List<SnapshotItem>();
+        foreach (var path in Store.Snapshots(_issue))
+        {
+            var time = IssueStore.SnapshotTime(path);
+            if (time == null) continue;
+            var label = time.Value.Date == DateTime.Today ? $"{L.Today} {time:HH:mm:ss}" : $"{time:dd.MM.yyyy HH:mm:ss}";
+            items.Add(new SnapshotItem(path, label));
+        }
+        HistoryList.ItemsSource = items.Count == 0 ? new List<SnapshotItem> { new("", L.NoHistory) } : items;
+    }
+
+    private async void HistoryList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not SnapshotItem item || item.Path.Length == 0) return;
+        HistoryFlyout.Hide();
+        if (!await ConfirmAsync(string.Format(L.ConfirmRestore, item.Label))) return;
+        var restored = IssueStore.LoadSnapshot(item.Path);
+        if (restored == null || restored.Id != _issue.Id)
+        {
+            ShowError(L.SnapshotBroken);
+            return;
+        }
+        // текущее состояние тоже кладём в историю — откат можно отменить
+        Snapshot();
+        restored.SpentRub = Math.Max(restored.SpentRub, _issue.SpentRub); // расходы не откатываем
+        _issue = restored;
+        _selectedBlockId = null;
+        _currentPage = 0;
+        SaveNow();
+        _loading = true;
+        MastheadBox.SelectedIndex = Math.Max(0, IndexOf(Mastheads.All, _issue.MastheadId));
+        ThemeBox.SelectedIndex = Math.Max(0, IndexOf(Themes.All, _issue.ThemeId));
+        _loading = false;
+        UpdateWeatherText();
+        UpdateCost();
+        await CommitStructureAsync();
+        ShowInfo(string.Format(L.Restored, item.Label));
+    }
+
     // ───────────────────────── Игры и гороскоп ─────────────────────────
 
     private async void Crossword_Click(object sender, RoutedEventArgs e)

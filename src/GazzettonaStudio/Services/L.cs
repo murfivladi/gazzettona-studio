@@ -183,4 +183,26 @@ public static class L
     public static string HoroscopeSigns => T("Гороскоп по знакам", "Oroscopo per segni");
     public static string HoroscopeFamily => T("Гороскоп для своих", "Oroscopo per i nostri");
     public static string NoPersonasForHoroscope => T("Сначала добавьте персонажей в разделе «Персонажи».", "Prima aggiungi i personaggi nella sezione «Personaggi».");
+
+    // Трей, заметки, история
+    public static string TrayOpen => T("Открыть Gazzettona Studio", "Apri Gazzettona Studio");
+    public static string QuickNote => T("Быстрая заметка", "Nota veloce");
+    public static string TrayExit => T("Выход", "Esci");
+    public static string QuickNoteTitle => T("Идея для следующего выпуска", "Idea per il prossimo numero");
+    public static string QuickNotePlaceholder => T("Что случилось, что смешного, о ком написать… (Ctrl+Enter — сохранить)", "Cosa è successo, cosa c'è di buffo… (Ctrl+Invio — salva)");
+    public static string PendingNotes => T("Заметок к следующему выпуску: {0}", "Note per il prossimo numero: {0}");
+    public static string NotesWillBeUsed => T("Мастер учтёт ваши заметки ({0}). Можно добавить что-то ещё.", "La procedura userà le tue note ({0}). Puoi aggiungere altro.");
+    public static string QuickNotesHeader => T("Заметки к следующему выпуску", "Note per il prossimo numero");
+    public static string QuickNotesEmpty => T("Пока нет. Добавляйте их из трея или горячей клавишей — мастер учтёт их в новом выпуске.", "Ancora nessuna. Aggiungile dal vassoio o con la scorciatoia — la procedura le userà.");
+    public static string DeleteNote => T("Удалить заметку", "Elimina nota");
+    public static string CloseToTray => T("Крестик сворачивает в трей", "La X riduce nel vassoio");
+    public static string HotkeyHint => T("Быстрая заметка из любой программы: {0}. Полный выход — через меню значка в трее.", "Nota veloce da qualsiasi programma: {0}. Per uscire usa il menu dell'icona nel vassoio.");
+    public static string HotkeyUnavailable => T("Горячую клавишу занять не удалось — заметку можно добавить через меню значка в трее.", "Scorciatoia non disponibile — aggiungi la nota dal menu dell'icona nel vassoio.");
+    public static string History => T("История", "Cronologia");
+    public static string HistoryHint => T("Снимки сохраняются каждые 3 минуты и перед удалениями. Щёлкните, чтобы вернуть выпуск к этому моменту.", "Le istantanee si salvano ogni 3 minuti e prima delle eliminazioni. Clicca per tornare a quel momento.");
+    public static string NoHistory => T("Снимков пока нет", "Ancora nessuna istantanea");
+    public static string Today => T("Сегодня", "Oggi");
+    public static string ConfirmRestore => T("Вернуть выпуск к состоянию «{0}»? Текущая версия тоже сохранится в истории.", "Riportare il numero a «{0}»? La versione attuale resta nella cronologia.");
+    public static string Restored => T("Выпуск возвращён к «{0}».", "Numero riportato a «{0}».");
+    public static string SnapshotBroken => T("Этот снимок не читается.", "Questa istantanea non è leggibile.");
 }

@@ -85,6 +85,18 @@ public sealed class IssueStore
         return path;
     }
 
+    /// <summary>Читает снимок из истории; null — файл повреждён или чужой.</summary>
+    public static Issue? LoadSnapshot(string path)
+    {
+        try { return JsonSerializer.Deserialize<Issue>(File.ReadAllText(path), Json); }
+        catch (Exception ex) when (ex is JsonException or IOException) { return null; }
+    }
+
+    /// <summary>Время снимка из имени файла (yyyyMMdd-HHmmss.json).</summary>
+    public static DateTime? SnapshotTime(string path) =>
+        DateTime.TryParseExact(Path.GetFileNameWithoutExtension(path), "yyyyMMdd-HHmmss",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : null;
+
     public IReadOnlyList<string> Snapshots(Issue issue)
     {
         var dir = HistoryFolder(issue);

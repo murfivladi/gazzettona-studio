@@ -28,6 +28,8 @@ public sealed class WizardContext
     public string QuestionLanguage { get; set; } = Lang.Ru;
     public WeatherInfo? Weather { get; set; }
     public List<string> RecentHeadlines { get; set; } = new();
+    /// <summary>Быстрые заметки автора, накопленные к этому выпуску.</summary>
+    public List<string> Notes { get; set; } = new();
 }
 
 public sealed class PlanBlock
@@ -118,6 +120,11 @@ public sealed class WizardEngine
         sb.AppendLine($"Выпуск № {ctx.Number}, дата {ctx.Date:dd.MM.yyyy}, город {ctx.City}.");
         if (ctx.Weather != null) sb.AppendLine(WeatherService.ForPrompt(ctx.Weather));
         if (!string.IsNullOrWhiteSpace(ctx.Idea)) sb.AppendLine($"Идея автора: {ctx.Idea.Trim()}");
+        if (ctx.Notes.Count > 0)
+        {
+            sb.AppendLine("Заметки автора, накопленные к этому выпуску (обязательно используй их):");
+            foreach (var n in ctx.Notes) sb.AppendLine($"- {n.Trim()}");
+        }
         if (ctx.RecentHeadlines.Count > 0)
             sb.AppendLine("Заголовки прошлых выпусков (можно продолжить сквозные сюжеты): " + string.Join("; ", ctx.RecentHeadlines));
         return sb.ToString();

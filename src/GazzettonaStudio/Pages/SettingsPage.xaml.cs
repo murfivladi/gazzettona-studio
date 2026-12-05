@@ -31,6 +31,8 @@ public sealed partial class SettingsPage : Page
         UiLangBox.SelectedIndex = s.UiLanguage == "it" ? 1 : 0;
         KeyStatus.Text = AppServices.HasApiKey ? L.KeySaved : "";
         VersionText.Text = $"{L.Version} {Updater.CurrentVersion}";
+        TrayToggle.IsOn = s.CloseToTray;
+        HotkeyText.Text = App.Tray?.HotkeyText is { Length: > 0 } hk ? string.Format(L.HotkeyHint, hk) : L.HotkeyUnavailable;
         _loading = false;
     }
 
@@ -148,6 +150,13 @@ public sealed partial class SettingsPage : Page
         AppServices.Settings.IssuesFolder = folder.Path;
         AppServices.SaveSettings();
         FolderText.Text = folder.Path;
+    }
+
+    private void TrayToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        AppServices.Settings.CloseToTray = TrayToggle.IsOn;
+        AppServices.SaveSettings();
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)

@@ -25,7 +25,25 @@ public sealed partial class MemoryPage : Page
 
     private void Reload()
     {
-        var memory = AppServices.Redazione.LoadMemory();
+        var red = AppServices.Redazione;
+        QuickNotesPanel.Children.Clear();
+        var pending = red.PendingNotes();
+        QuickNotesEmpty.Visibility = pending.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var note in pending)
+        {
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock { Text = $"{note.CreatedAt:dd.MM HH:mm} · {note.Text}", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            var del = new Button { Content = new SymbolIcon(Symbol.Delete), Tag = note.Id };
+            ToolTipService.SetToolTip(del, L.DeleteNote);
+            del.Click += DeleteNote_Click;
+            Grid.SetColumn(del, 1);
+            row.Children.Add(del);
+            QuickNotesPanel.Children.Add(row);
+        }
+
+        var memory = red.LoadMemory();
         NotesBox.Text = string.Join(Environment.NewLine, memory.Notes);
         SummariesPanel.Children.Clear();
         foreach (var s in memory.Summaries.OrderByDescending(s => s.Number))
@@ -37,6 +55,18 @@ public sealed partial class MemoryPage : Page
         }
         EmptyText.Visibility = memory.Summaries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void DeleteNote_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string id) return;
+        var red = AppServices.Redazione;
+        var notes = red.LoadNotes();
+        notes.RemoveAll(n => n.Id == id);
+        red.SaveNotes(notes);
+        Reload();
+    }
+
+    private void AddQuickNote_Click(object sender, RoutedEventArgs e) => App.ShowQuickNote();
 
     private void SaveNotes_Click(object sender, RoutedEventArgs e)
     {

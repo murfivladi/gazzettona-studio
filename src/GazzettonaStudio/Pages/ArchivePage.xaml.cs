@@ -35,6 +35,9 @@ public sealed partial class ArchivePage : Page
         App.MainWindow?.SetPaneVisible(true);
         Reload();
         LoadBalance();
+        var notes = AppServices.Redazione.PendingNotes().Count;
+        NotesLink.Content = string.Format(L.PendingNotes, notes);
+        NotesLink.Visibility = notes > 0 ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdates();
     }
 
@@ -141,6 +144,8 @@ public sealed partial class ArchivePage : Page
         var copy = AppServices.Store.Duplicate(source);
         App.MainWindow?.OpenEditor(copy.Id);
     }
+
+    private void NotesLink_Click(object sender, RoutedEventArgs e) => App.MainWindow?.ShowMemory();
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {

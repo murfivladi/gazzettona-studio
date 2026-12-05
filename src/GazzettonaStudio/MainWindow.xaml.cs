@@ -1,4 +1,5 @@
 using GazzettonaStudio.Pages;
+using GazzettonaStudio.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -24,6 +25,30 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p) p.Maximize();
 
         Nav.SelectedItem = ArchiveItem;
+
+        // крестик прячет окно в трей (если включено) — программа ждёт быстрых заметок
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_exiting || !AppServices.Settings.CloseToTray || App.Tray == null) return;
+            e.Cancel = true;
+            AppWindow.Hide();
+        };
+    }
+
+    private bool _exiting;
+
+    public void ShowFromTray()
+    {
+        AppWindow.Show();
+        Activate();
+    }
+
+    /// <summary>Настоящий выход (из меню трея).</summary>
+    public void ExitApp()
+    {
+        _exiting = true;
+        Close();
+        Application.Current.Exit();
     }
 
     public Frame Frame => ContentFrame;
@@ -46,6 +71,8 @@ public sealed partial class MainWindow : Window
         SetPaneVisible(false);
         ContentFrame.Navigate(typeof(WizardPage), null, new DrillInNavigationTransitionInfo());
     }
+
+    public void ShowMemory() => Nav.SelectedItem = MemoryItem;
 
     public void ShowArchive()
     {

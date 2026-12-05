@@ -25,6 +25,7 @@
             <StackPanel>
                 <TextBlock Text="{x:Bind services:L.ArchiveTitle}" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock Text="La Gazzettona di Vladone · Taormina" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <HyperlinkButton x:Name="NotesLink" Padding="0" Margin="0,4,0,0" Visibility="Collapsed" Click="NotesLink_Click" />
                 <TextBlock x:Name="BalanceText" FontSize="12" Margin="0,4,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <Button Grid.Column="1" Click="OpenFolder_Click" VerticalAlignment="Center">

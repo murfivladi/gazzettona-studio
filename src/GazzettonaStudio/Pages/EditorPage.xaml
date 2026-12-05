@@ -64,6 +64,22 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
+                <Button x:Name="HistoryButton">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE81C;" FontSize="14" />
+                        <TextBlock Text="{x:Bind services:L.History}" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout x:Name="HistoryFlyout" Opening="HistoryFlyout_Opening">
+                            <StackPanel Width="340" Spacing="8">
+                                <TextBlock Text="{x:Bind services:L.HistoryHint}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ListView x:Name="HistoryList" MaxHeight="420" SelectionMode="None" IsItemClickEnabled="True"
+                                          ItemClick="HistoryList_ItemClick" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button Click="TranslateAll_Click">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE8C1;" FontSize="14" />

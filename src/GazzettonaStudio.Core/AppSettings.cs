@@ -12,6 +12,8 @@ public sealed class AppSettings
     public double IssueLimitRub { get; set; }
     /// <summary>Мастер сам генерирует картинки к материалам.</summary>
     public bool WizardImages { get; set; } = true;
+    /// <summary>Крестик прячет окно в трей вместо выхода.</summary>
+    public bool CloseToTray { get; set; } = true;
     /// <summary>Язык интерфейса: ru или it.</summary>
     public string UiLanguage { get; set; } = "ru";
     /// <summary>Язык, с которого редактор открывает выпуск.</summary>

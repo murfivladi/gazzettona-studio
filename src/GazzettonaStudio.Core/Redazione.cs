@@ -21,6 +21,16 @@ public sealed class Persona
     public string? ZodiacRu => Zodiac.FromBirthday(Birthday, Lang.Ru);
 }
 
+/// <summary>Быстрая заметка из трея: идея для следующего выпуска.</summary>
+public sealed class QuickNote
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Text { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    /// <summary>В какой выпуск заметка уже ушла (null — ещё ждёт).</summary>
+    public int? UsedInIssue { get; set; }
+}
+
 public sealed class IssueSummary
 {
     public int Number { get; set; }
@@ -56,6 +66,7 @@ public sealed class EditorialStore
     public string Folder { get; }
     private string PersonasPath => Path.Combine(Folder, "personas.json");
     private string MemoryPath => Path.Combine(Folder, "memory.json");
+    private string NotesPath => Path.Combine(Folder, "notes.json");
     public string PhotosFolder => Path.Combine(Folder, "photos");
 
     public EditorialStore(string folder) => Folder = folder;
@@ -64,6 +75,28 @@ public sealed class EditorialStore
     public void SavePersonas(List<Persona> personas) => Write(PersonasPath, personas);
     public EditorialMemory LoadMemory() => Read<EditorialMemory>(MemoryPath) ?? new EditorialMemory();
     public void SaveMemory(EditorialMemory memory) => Write(MemoryPath, memory);
+
+    public List<QuickNote> LoadNotes() => Read<List<QuickNote>>(NotesPath) ?? new List<QuickNote>();
+    public void SaveNotes(List<QuickNote> notes) => Write(NotesPath, notes);
+
+    public List<QuickNote> PendingNotes() => LoadNotes().Where(n => n.UsedInIssue == null).OrderBy(n => n.CreatedAt).ToList();
+
+    public QuickNote AddNote(string text)
+    {
+        var notes = LoadNotes();
+        var note = new QuickNote { Text = text.Trim() };
+        notes.Add(note);
+        SaveNotes(notes);
+        return note;
+    }
+
+    public void MarkNotesUsed(IEnumerable<string> ids, int issueNumber)
+    {
+        var set = ids.ToHashSet();
+        var notes = LoadNotes();
+        foreach (var n in notes.Where(n => set.Contains(n.Id))) n.UsedInIssue = issueNumber;
+        SaveNotes(notes);
+    }
 
     public string ImportPhoto(string sourcePath)
     {
