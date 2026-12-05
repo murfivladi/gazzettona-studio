@@ -302,6 +302,10 @@ public sealed partial class EditorPage : Page, IAgentHost
                 ApplyEdit(Str(msg["scope"]), Str(msg["block"]), Str(msg["field"]), Str(msg["value"]) ?? "");
                 break;
 
+            case "frame":
+                ApplyFrame(msg);
+                break;
+
             case "warnings":
                 _warnings = (msg["items"] as JsonArray ?? new JsonArray())
                     .Select(i => new Warning(Str(i?["block"]) ?? "", (int?)i?["page"]?.GetValue<double>() ?? 0, Str(i?["kind"]) ?? ""))
@@ -310,6 +314,18 @@ public sealed partial class EditorPage : Page, IAgentHost
                 UpdateWarnings();
                 break;
         }
+    }
+
+    private void ApplyFrame(JsonNode msg)
+    {
+        var block = Str(msg["block"]) is string id ? _issue.FindBlock(id) : null;
+        var page = block == null ? null : _issue.PageOf(block.Id);
+        if (block == null || page == null) return;
+        double D(string k) => msg[k] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
+        var f = block.Frame ??= new BlockFrame();
+        f.X = D("x"); f.Y = D("y"); f.W = D("w"); f.H = D("h");
+        FreeCanvas.Clamp(f, _issue.Pages.IndexOf(page));
+        ScheduleSave();
     }
 
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
@@ -406,6 +422,7 @@ public sealed partial class EditorPage : Page, IAgentHost
     private void UpdatePageTheme()
     {
         if (_issue.Pages.Count == 0) return;
+        FreeSwitch.IsOn = _issue.Pages[_currentPage].Free;
         var themeId = _issue.Pages[_currentPage].ThemeId;
         PageThemeBox.SelectedIndex = themeId == null ? 0 : IndexOf(Themes.All, themeId) + 1;
     }
@@ -422,6 +439,70 @@ public sealed partial class EditorPage : Page, IAgentHost
         _issue.Pages[_currentPage].ThemeId = PageThemeBox.SelectedIndex == 0 ? null : Themes.All[PageThemeBox.SelectedIndex - 1].Id;
         await CommitStructureAsync();
     }
+
+    private async void FreeSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _issue.Pages.Count == 0) return;
+        var page = _issue.Pages[_currentPage];
+        if (page.Free == FreeSwitch.IsOn) return;
+        Snapshot();
+        if (FreeSwitch.IsOn)
+        {
+            // берём реальные места блоков из текущей вёрстки, чтобы страница не «прыгнула»
+            try
+            {
+                var raw = WebReady ? await Core.ExecuteScriptAsync($"JSON.stringify(window.gz.frames({_currentPage}))") : null;
+                var json = raw == null ? null : JsonNode.Parse(raw)?.GetValue<string>();
+                if (json != null && JsonNode.Parse(json) is JsonArray arr)
+                {
+                    int z = 0;
+                    foreach (var item in arr)
+                    {
+                        var b = Str(item?["block"]) is string id ? page.Blocks.FirstOrDefault(x => x.Id == id) : null;
+                        if (b == null) continue;
+                        double D(string k) => item?[k] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
+                        b.Frame = new BlockFrame { X = D("x"), Y = D("y"), W = D("w"), H = D("h"), Z = ++z };
+                        FreeCanvas.Clamp(b.Frame, _currentPage);
+                    }
+                }
+            }
+            catch (Exception ex) { AppServices.Log($"frames: {ex.Message}"); }
+            page.Free = true;
+            FreeCanvas.EnsureFrames(page, _currentPage);
+        }
+        else
+        {
+            FreeCanvas.SortByPosition(page);
+            page.Free = false;
+        }
+        await CommitStructureAsync();
+    }
+
+    private async void BringFront_Click(object sender, RoutedEventArgs e) => await ChangeZAsync(front: true);
+    private async void SendBack_Click(object sender, RoutedEventArgs e) => await ChangeZAsync(front: false);
+
+    private async Task ChangeZAsync(bool front)
+    {
+        var block = SelectedBlock;
+        var page = block == null ? null : _issue.PageOf(block.Id);
+        if (block == null || page == null) return;
+        if (front) FreeCanvas.BringToFront(page, block); else FreeCanvas.SendToBack(page, block);
+        await CommitStructureAsync();
+    }
+
+    private void RotateSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        var block = SelectedBlock;
+        if (_loading || block?.Frame == null) return;
+        block.Frame.Rotate = e.NewValue;
+        // поворачиваем сразу в полосе, без перерисовки
+        var js = $"(function(){{var b=document.querySelector('.block[data-block=\"{block.Id}\"]');if(b)b.style.transform='rotate({e.NewValue.ToString(System.Globalization.CultureInfo.InvariantCulture)}deg)';}})()";
+        if (WebReady) _ = Core.ExecuteScriptAsync(js);
+        ScheduleSave();
+    }
+
+    private void RotateSlider_Commit(object sender, PointerRoutedEventArgs e) => ScheduleSave();
+    private void RotateSlider_KeyUp(object sender, KeyRoutedEventArgs e) => ScheduleSave();
 
     private async void AddPage_Click(object sender, RoutedEventArgs e)
     {
@@ -474,6 +555,10 @@ public sealed partial class EditorPage : Page, IAgentHost
         var wasLoading = _loading;
         _loading = true;
         SpanBox.SelectedIndex = Math.Clamp(block.Span, 1, 3) - 1;
+        var free = _issue.PageOf(block.Id)?.Free == true;
+        SpanBox.Visibility = free ? Visibility.Collapsed : Visibility.Visible;
+        FreePanel.Visibility = free ? Visibility.Visible : Visibility.Collapsed;
+        RotateSlider.Value = block.Frame?.Rotate ?? 0;
         _loading = wasLoading;
         RemovePhotoButton.Visibility = string.IsNullOrEmpty(block.ImageFile) ? Visibility.Collapsed : Visibility.Visible;
         WeatherFillButton.Visibility = block.Rubric == Rubrics.Weather ? Visibility.Visible : Visibility.Collapsed;

@@ -57,18 +57,24 @@ public static class Renderer
               .Append("</span></div>");
         }
 
-        sb.Append("<div class=\"grid\">");
+        if (page.Free) FreeCanvas.EnsureFrames(page, index);
+        sb.Append(page.Free ? "<div class=\"grid free\">" : "<div class=\"grid\">");
         for (int b = 0; b < page.Blocks.Count; b++)
-            RenderBlock(sb, page.Blocks[b], lang, o, lead: index == 0 && b == 0);
+            RenderBlock(sb, page.Blocks[b], lang, o, lead: index == 0 && b == 0 && !page.Free, free: page.Free);
         sb.Append("</div></section>");
     }
 
-    private static void RenderBlock(StringBuilder sb, Block block, string lang, RenderOptions o, bool lead)
+    private static void RenderBlock(StringBuilder sb, Block block, string lang, RenderOptions o, bool lead, bool free = false)
     {
-        var span = Math.Clamp(block.Span, 1, 3);
+        var f = free ? block.Frame : null;
+        var span = f != null ? FreeCanvas.SpanOf(f) : Math.Clamp(block.Span, 1, 3);
         sb.Append("<article class=\"block rubric-").Append(E(block.Rubric)).Append(" span-").Append(span)
-          .Append(lead ? " lead" : "").Append("\" style=\"--span:").Append(span)
-          .Append("\" data-block=\"").Append(E(block.Id)).Append("\">");
+          .Append(lead ? " lead" : "").Append("\" style=\"--span:").Append(span);
+        if (f != null)
+            sb.Append(";left:").Append(Mm(f.X)).Append(";top:").Append(Mm(f.Y)).Append(";width:").Append(Mm(f.W))
+              .Append(";height:").Append(Mm(f.H)).Append(";z-index:").Append(f.Z)
+              .Append(";transform:rotate(").Append(f.Rotate.ToString("0.#", CultureInfo.InvariantCulture)).Append("deg)");
+        sb.Append("\" data-block=\"").Append(E(block.Id)).Append("\">");
 
         Field(sb, "div", "kicker", block.Kicker.Get(lang), o, lang == Lang.Ru ? "Рубрика" : "Rubrica");
 
@@ -264,6 +270,8 @@ public static class Renderer
             while (n >= v) { sb.Append(s); n -= v; }
         return sb.ToString();
     }
+
+    private static string Mm(double v) => v.ToString("0.#", CultureInfo.InvariantCulture) + "mm";
 
     private static string E(string s) => WebUtility.HtmlEncode(s ?? "");
 }

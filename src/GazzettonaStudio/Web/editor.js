@@ -85,6 +85,76 @@
     post({ type: 'warnings', items: items });
   }
 
+
+  // ───────────── Свободный холст: перетаскивание и размер ─────────────
+  function pxPerMm(el) { var page = el.closest('.page'); return page ? page.offsetWidth / 210 : 3.7795; }
+  function mmOf(el, prop) { return parseFloat(el.style[prop]) || 0; }
+  function round(v, snap) { return snap ? Math.round(v) : Math.round(v * 10) / 10; }
+
+  function frameOf(b) {
+    var t = /rotate\(([-\d.]+)deg\)/.exec(b.style.transform || '');
+    return { block: b.dataset.block, x: mmOf(b, 'left'), y: mmOf(b, 'top'), w: mmOf(b, 'width'), h: mmOf(b, 'height'), rotate: t ? parseFloat(t[1]) : 0 };
+  }
+  function sendFrame(b) { var f = frameOf(b); f.type = 'frame'; post(f); check(); }
+
+  function setupFree() {
+    document.querySelectorAll('.grid.free > .block').forEach(function (b) {
+      var mv = document.createElement('div'); mv.className = 'gz-move'; mv.title = 'Перетащить';
+      var sz = document.createElement('div'); sz.className = 'gz-size'; sz.title = 'Размер';
+      b.appendChild(mv); b.appendChild(sz);
+      [mv, sz].forEach(function (h) {
+        h.addEventListener('pointerdown', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          select(b.dataset.block, true);
+          var k = pxPerMm(b), sx = e.clientX, sy = e.clientY;
+          var start = frameOf(b), resize = h === sz;
+          h.setPointerCapture(e.pointerId);
+          b.classList.add('dragging');
+          function move(ev) {
+            var dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k, snap = !ev.altKey;
+            if (resize) {
+              b.style.width = Math.max(15, round(start.w + dx, snap)) + 'mm';
+              b.style.height = Math.max(15, round(start.h + dy, snap)) + 'mm';
+            } else {
+              b.style.left = round(start.x + dx, snap) + 'mm';
+              b.style.top = round(start.y + dy, snap) + 'mm';
+            }
+          }
+          function up() {
+            h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+            b.classList.remove('dragging');
+            sendFrame(b);
+          }
+          h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+        });
+      });
+    });
+  }
+
+  // Стрелки двигают выделенный блок холста на 1 мм (с Shift — на 5 мм), если не печатаем текст
+  document.addEventListener('keydown', function (e) {
+    if (!selected || (e.target.closest && e.target.closest('[data-field]'))) return;
+    var b = blockEl(selected);
+    if (!b || !b.parentElement.classList.contains('free')) return;
+    var d = e.shiftKey ? 5 : 1, x = 0, y = 0;
+    if (e.key === 'ArrowLeft') x = -d; else if (e.key === 'ArrowRight') x = d;
+    else if (e.key === 'ArrowUp') y = -d; else if (e.key === 'ArrowDown') y = d; else return;
+    e.preventDefault();
+    b.style.left = (mmOf(b, 'left') + x) + 'mm'; b.style.top = (mmOf(b, 'top') + y) + 'mm';
+    clearTimeout(timers.nudge); timers.nudge = setTimeout(function () { sendFrame(b); }, 300);
+  });
+
+  // Замер текущей сеточной вёрстки страницы — чтобы холст включался «как было»
+  function frames(index) {
+    var page = document.querySelectorAll('.page')[index];
+    if (!page) return [];
+    var grid = page.querySelector('.grid'), k = page.offsetWidth / 210, g = grid.getBoundingClientRect();
+    return Array.prototype.map.call(grid.querySelectorAll(':scope > .block'), function (b) {
+      var r = b.getBoundingClientRect();
+      return { block: b.dataset.block, x: round((r.left - g.left) / k), y: round((r.top - g.top) / k), w: round(r.width / k), h: round(r.height / k) };
+    });
+  }
+
   function pageRect(index) {
     var p = document.querySelectorAll('.page')[index];
     if (!p) return null;
@@ -103,9 +173,10 @@
     });
   }
 
-  window.gz = { pageRect: pageRect, pageCount: function () { return document.querySelectorAll('.page').length; }, check: check };
+  window.gz = { frames: frames, pageRect: pageRect, pageCount: function () { return document.querySelectorAll('.page').length; }, check: check };
 
   var editable = document.body.classList.contains('editable');
+  if (editable) setupFree();
   function ready() { if (editable) check(); post({ type: 'ready', pages: window.gz.pageCount(), w: window.innerWidth, h: window.innerHeight, vis: document.visibilityState }); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ready); else window.addEventListener('load', ready);
 })();

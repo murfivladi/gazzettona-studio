@@ -130,6 +130,11 @@ public static class L
     public static string Balance => T("Баланс Polza", "Saldo Polza");
 
     // Экспорт
+    public static string FreeCanvas => T("Свободный холст", "Tela libera");
+    public static string FreeCanvasHint => T("Блоки страницы можно таскать за верхнюю полоску и тянуть за уголок; стрелки сдвигают на 1 мм (Shift — 5 мм), Alt отключает привязку к сетке.", "Trascina i blocchi dalla barra in alto e ridimensionali dall'angolo; le frecce spostano di 1 mm (Shift — 5 mm), Alt disattiva l'aggancio.");
+    public static string BringFront => T("Вперёд", "Avanti");
+    public static string SendBack => T("Назад", "Indietro");
+    public static string Rotation => T("Поворот, °", "Rotazione, °");
     public static string Agent => T("ИИ-агент", "Agente IA");
     public static string AgentHint => T("Попросите что угодно: переписать статью, добавить полосу, сменить тему, сгенерировать картинку, сделать кроссворд, экспортировать. Агент сам вызывает инструменты редактора; любое действие можно откатить через историю.", "Chiedi qualsiasi cosa: riscrivere un articolo, aggiungere una pagina, cambiare tema, generare un'immagine, fare un cruciverba, esportare. L'agente usa da solo gli strumenti dell'editor; ogni azione si annulla dalla cronologia.");
     public static string AgentPlaceholder => T("Например: сделай полосу про Этну с картинкой и сократи передовицу", "Es.: fai una pagina sull'Etna con immagine e accorcia l'editoriale");

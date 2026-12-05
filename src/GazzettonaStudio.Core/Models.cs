@@ -59,6 +59,8 @@ public sealed class Page
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     /// <summary>Тема страницы; пусто — тема выпуска.</summary>
     public string? ThemeId { get; set; }
+    /// <summary>Свободный холст: блоки стоят по своим рамкам (Block.Frame), а не по сетке.</summary>
+    public bool Free { get; set; }
     public List<Block> Blocks { get; set; } = new();
 }
 
@@ -77,6 +79,8 @@ public sealed class Block
     public int Span { get; set; } = 1;
     /// <summary>Игра в блоке (кроссворд, судоку или ответы к прошлому выпуску).</summary>
     public GameData? Game { get; set; }
+    /// <summary>Положение на свободном холсте (используется, только если страница в режиме Free).</summary>
+    public BlockFrame? Frame { get; set; }
 
     public LocalizedText Field(string field) => field switch
     {
@@ -97,6 +101,7 @@ public sealed class Block
         Body = Body.Clone(),
         ImageFile = ImageFile,
         ImagePrompt = ImagePrompt,
-        Span = Span
+        Span = Span,
+        Frame = Frame?.Clone()
     };
 }

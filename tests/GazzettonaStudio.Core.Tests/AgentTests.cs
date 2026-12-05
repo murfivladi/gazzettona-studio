@@ -36,7 +36,7 @@ public class AgentTests
         }
     }
 
-    private sealed class FakeHost : IAgentHost
+    internal sealed class FakeHost : IAgentHost
     {
         public readonly List<string> Notes = new();
         public Task<string> GenerateImageAsync(Block block, string prompt, CancellationToken ct)

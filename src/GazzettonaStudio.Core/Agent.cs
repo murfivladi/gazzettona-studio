@@ -107,6 +107,7 @@ public sealed class IssueAgent
         return AiEditor.SystemPrompt(Issue, lang, _ctx) +
                "\n\nТы — агент-редактор внутри Gazzettona Studio. Ты можешь всё делать с выпуском через инструменты: " +
                "читать, писать и переводить тексты, добавлять, удалять и двигать блоки и страницы, менять ширину, тему, шапку, " +
+               "раскладывать страницу на свободном холсте (точные мм, поворот, слои), " +
                "рисовать картинки, ставить кроссворд и судоку, проверять вёрстку, экспортировать. " +
                "Сначала посмотри выпуск (get_issue), потом действуй. У выпуска две версии: it и ru — " +
                "если меняешь текст, обычно обнови обе (переведи сам). Не удаляй ничего, о чём не просили. " +
@@ -164,6 +165,15 @@ public sealed class IssueAgent
             Fn("move_block", "Перенести блок на страницу и место.",
                 new JsonObject { ["block_id"] = P("string", "id"), ["page"] = P("integer", "страница с 1"), ["position"] = P("integer", "место с 1") }, "block_id", "page"),
             Fn("set_block_span", "Ширина блока в колонках.", new JsonObject { ["block_id"] = P("string", "id"), ["span"] = P("integer", "1–3") }, "block_id", "span"),
+            Fn("set_page_layout", "Режим страницы: grid — сетка в 3 колонки, free — свободный холст, где у каждого блока своя рамка (x, y, ширина, высота в мм, поворот). При включении free блоки сохраняют примерное положение.",
+                new JsonObject { ["page"] = P("integer", "страница с 1"), ["mode"] = P("string", "режим", new[] { "grid", "free" }) }, "page", "mode"),
+            Fn("set_block_frame", $"Положение блока на свободном холсте в мм от левого верхнего угла области вёрстки (ширина области {FreeCanvas.Width} мм, высота ~215 мм на первой полосе и ~262 на остальных). Страница должна быть в режиме free (включится сама). Передавай только то, что меняешь.",
+                new JsonObject
+                {
+                    ["block_id"] = P("string", "id"), ["x"] = P("number", "слева, мм"), ["y"] = P("number", "сверху, мм"),
+                    ["w"] = P("number", "ширина, мм"), ["h"] = P("number", "высота, мм"), ["rotate"] = P("number", "поворот, градусы −30…30"),
+                    ["layer"] = P("string", "слой", new[] { "front", "back" })
+                }, "block_id"),
             Fn("add_page", "Добавить пустую страницу.", new JsonObject { ["position"] = P("integer", "номер новой страницы с 1 (по умолчанию в конец)") }),
             Fn("delete_page", "Удалить страницу со всеми блоками.", new JsonObject { ["page"] = P("integer", "страница с 1") }, "page"),
             Fn("set_theme", "Тема оформления выпуска или одной страницы.",
@@ -243,6 +253,35 @@ public sealed class IssueAgent
                 BlockArg(a).Span = Math.Clamp(Int(a["span"]) ?? 1, 1, 3);
                 Changed = true;
                 return "ok";
+            case "set_page_layout":
+            {
+                var page = PageAt(a, "page");
+                var idx = Issue.Pages.IndexOf(page);
+                var free = Str(a["mode"]) == "free";
+                if (free && !page.Free) { page.Free = true; FreeCanvas.EnsureFrames(page, idx); }
+                else if (!free && page.Free) { FreeCanvas.SortByPosition(page); page.Free = false; }
+                Changed = true;
+                return free ? "ok, свободный холст; рамки: " + string.Join("; ", page.Blocks.Select(b => $"{b.Id} x={b.Frame!.X} y={b.Frame.Y} w={b.Frame.W} h={b.Frame.H}")) : "ok, сетка";
+            }
+            case "set_block_frame":
+            {
+                var b = BlockArg(a);
+                var page = Issue.PageOf(b.Id)!;
+                var idx = Issue.Pages.IndexOf(page);
+                if (!page.Free) { page.Free = true; FreeCanvas.EnsureFrames(page, idx); }
+                FreeCanvas.EnsureFrames(page, idx);
+                var f = b.Frame!;
+                if (Num(a["x"]) is double x) f.X = x;
+                if (Num(a["y"]) is double y) f.Y = y;
+                if (Num(a["w"]) is double w) f.W = w;
+                if (Num(a["h"]) is double h) f.H = h;
+                if (Num(a["rotate"]) is double r) f.Rotate = r;
+                if (Str(a["layer"]) == "front") FreeCanvas.BringToFront(page, b);
+                else if (Str(a["layer"]) == "back") FreeCanvas.SendToBack(page, b);
+                FreeCanvas.Clamp(f, idx);
+                Changed = true;
+                return $"ok: x={f.X} y={f.Y} w={f.W} h={f.H} rotate={f.Rotate} z={f.Z}";
+            }
             case "add_page":
             {
                 var pos = Int(a["position"]) is int p ? Math.Clamp(p - 1, 0, Issue.Pages.Count) : Issue.Pages.Count;
@@ -340,12 +379,14 @@ public sealed class IssueAgent
             {
                 ["page"] = i + 1,
                 ["theme"] = p.ThemeId,
+                ["layout"] = p.Free ? "free" : "grid",
                 ["blocks"] = new JsonArray(p.Blocks.Select(b => (JsonNode)new JsonObject
                 {
                     ["id"] = b.Id, ["rubric"] = b.Rubric, ["span"] = b.Span,
                     ["kicker_it"] = b.Kicker.It, ["headline_it"] = b.Headline.It, ["headline_ru"] = b.Headline.Ru,
                     ["body_words_it"] = Words(b.Body.It), ["body_words_ru"] = Words(b.Body.Ru),
-                    ["image"] = b.ImageFile != null, ["game"] = b.Game?.Kind
+                    ["image"] = b.ImageFile != null, ["game"] = b.Game?.Kind,
+                    ["frame"] = p.Free && b.Frame != null ? $"x={b.Frame.X} y={b.Frame.Y} w={b.Frame.W} h={b.Frame.H} rot={b.Frame.Rotate} z={b.Frame.Z}" : null
                 }).ToArray())
             });
         }
@@ -384,6 +425,14 @@ public sealed class IssueAgent
     }
 
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    private static double? Num(JsonNode? n)
+    {
+        if (n is not JsonValue v) return null;
+        if (v.TryGetValue<double>(out var d)) return d;
+        if (v.TryGetValue<int>(out var i)) return i;
+        return v.TryGetValue<string>(out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out d) ? d : null;
+    }
 
     private static int? Int(JsonNode? n)
     {

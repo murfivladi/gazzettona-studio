@@ -138,6 +138,9 @@
                     </Button>
                     <ComboBox x:Name="PageThemeBox" Header="{x:Bind services:L.PageTheme}" HorizontalAlignment="Stretch"
                               SelectionChanged="PageThemeBox_SelectionChanged" />
+                    <ToggleSwitch x:Name="FreeSwitch" Header="{x:Bind services:L.FreeCanvas}" Toggled="FreeSwitch_Toggled" />
+                    <TextBlock Text="{x:Bind services:L.FreeCanvasHint}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <Button Click="DeletePage_Click" HorizontalAlignment="Stretch">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <SymbolIcon Symbol="Delete" />
@@ -180,6 +183,18 @@
                         </Grid>
                         <ComboBox x:Name="SpanBox" Header="{x:Bind services:L.Width}" HorizontalAlignment="Stretch"
                                   SelectionChanged="SpanBox_SelectionChanged" />
+                        <StackPanel x:Name="FreePanel" Spacing="6" Visibility="Collapsed">
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Content="{x:Bind services:L.BringFront}" Click="BringFront_Click" HorizontalAlignment="Stretch" />
+                                <Button Grid.Column="1" Content="{x:Bind services:L.SendBack}" Click="SendBack_Click" HorizontalAlignment="Stretch" />
+                            </Grid>
+                            <Slider x:Name="RotateSlider" Header="{x:Bind services:L.Rotation}" Minimum="-30" Maximum="30" StepFrequency="0.5"
+                                    TickFrequency="5" ValueChanged="RotateSlider_ValueChanged" PointerCaptureLost="RotateSlider_Commit" KeyUp="RotateSlider_KeyUp" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Button Click="Photo_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="6">

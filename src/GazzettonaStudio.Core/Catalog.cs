@@ -110,7 +110,7 @@ public static class IssueFactory
         };
         foreach (var p in source.Pages)
         {
-            var np = new Page { ThemeId = p.ThemeId };
+            var np = new Page { ThemeId = p.ThemeId, Free = p.Free };
             foreach (var b in p.Blocks)
             {
                 if (b.Game?.Kind == GameKinds.Answers) continue; // ответы к старым играм не повторяем
