@@ -233,7 +233,7 @@ public sealed partial class EditorPage : Page, IAgentHost
     // ───────────────────────── Вёрстка в WebView2 ─────────────────────────
 
     /// <summary>Пересобирает HTML выпуска и ждёт, пока страница загрузит шрифты.</summary>
-    private async Task RenderAsync(bool editable = true, string? lang = null, bool light = false)
+    private async Task RenderAsync(bool editable = true, string? lang = null, bool light = false, bool bw = false)
     {
         if (!WebReady) return;
         double scrollY = 0;
@@ -248,7 +248,8 @@ public sealed partial class EditorPage : Page, IAgentHost
             Editable = editable,
             IssueBaseUrl = IssueBaseUrl,
             AppBaseUrl = AppBaseUrl,
-            LightImages = light
+            LightImages = light,
+            BlackWhite = bw
         });
         var file = Path.Combine(Store.FolderOf(_issue), "_render.html");
         await File.WriteAllTextAsync(file, html, new UTF8Encoding(false));
@@ -1037,6 +1038,12 @@ public sealed partial class EditorPage : Page, IAgentHost
                 await Task.Delay(300);
                 var screenPdf = Path.Combine(dir, baseName + "_screen.pdf");
                 if (!await Core.PrintToPdfAsync(screenPdf, CreatePrintSettings())) throw new IOException($"PDF: {screenPdf}");
+
+                // чёрно-белый PDF для домашнего принтера
+                await RenderAsync(editable: false, lang: lang, bw: true);
+                await Task.Delay(300);
+                var bwPdf = Path.Combine(dir, baseName + "_bw.pdf");
+                if (!await Core.PrintToPdfAsync(bwPdf, CreatePrintSettings())) throw new IOException($"PDF: {bwPdf}");
                 await RenderAsync(editable: false, lang: lang);
                 await Task.Delay(300);
 

@@ -14,6 +14,8 @@ public sealed class RenderOptions
     public string AppBaseUrl { get; init; } = "";
     /// <summary>Брать уменьшенные копии картинок из _light/ (для лёгкого PDF).</summary>
     public bool LightImages { get; init; }
+    /// <summary>Чёрно-белая версия для домашнего принтера: чёрный текст на белом, без цветных плашек, фото в оттенках серого.</summary>
+    public bool BlackWhite { get; init; }
 
     public static string LightImagePath(string imageFile) => "_light/" + imageFile + ".jpg";
 }
@@ -36,6 +38,7 @@ public static class Renderer
             sb.Append("<link rel=\"stylesheet\" href=\"").Append(E("https://fonts.googleapis.com/css2?" + param + "&display=swap")).Append("\">");
         sb.Append("<style>").Append(Css.Base).Append(Css.Themes).Append(Css.Mastheads);
         foreach (var t in issue.CustomThemes) sb.Append(t.ToCss());
+        if (options.BlackWhite) sb.Append(Css.BlackWhite);
         sb.Append("</style>");
         sb.Append("</head><body class=\"").Append(options.Editable ? "editable" : "static").Append("\">");
 

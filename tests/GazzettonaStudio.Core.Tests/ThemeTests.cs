@@ -89,3 +89,17 @@ public class ThemeTests
             Task.FromResult(new JsonObject { ["role"] = "assistant", ["content"] = "ok" });
     }
 }
+
+public class BlackWhiteTests
+{
+    [Fact]
+    public void Render_BlackWhite_AddsOverridesOnlyWhenAsked()
+    {
+        var issue = IssueFactory.CreateDefault(1);
+        issue.ThemeId = Themes.Tabloid;
+        Assert.DoesNotContain("grayscale(1)", Renderer.Render(issue, Lang.It, new RenderOptions()));
+        var html = Renderer.Render(issue, Lang.It, new RenderOptions { BlackWhite = true });
+        Assert.Contains("--accent:#000!important", html);
+        Assert.Contains("grayscale(1)", html);
+    }
+}

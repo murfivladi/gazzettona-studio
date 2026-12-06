@@ -108,4 +108,17 @@ body{background:#E7E9EC;padding:20px 0 48px;-webkit-print-color-adjust:exact;pri
 .mh-moderna .mh-meteo{color:#555;font-style:normal}
 .mh-tabloid .mh-meteo{text-transform:none;font-family:Inter,'Segoe UI',sans-serif;font-size:8.5pt;font-weight:500}
 """;
+
+    /// <summary>Поверх любой темы: всё чёрным по белому, заливки убраны — экономит чернила и читается на любом принтере.</summary>
+    public const string BlackWhite = """
+.page{--paper:#fff!important;--ink:#000!important;--accent:#000!important;background:#fff!important;color:#000!important}
+.page *{color:#000!important;border-color:#000!important;text-shadow:none!important;box-shadow:none!important}
+.page .kicker,.page .mh-flag{background:none!important}
+.page .mh-logo,.page .mh-box{background:#fff!important;border:2px solid #000!important}
+.page .img{background:#fff!important;border:.3mm solid #000}
+.page img{filter:grayscale(1) contrast(1.08)}
+.page .xw i.b{background:#000!important}
+.page .xw,.page .sdk{background:#fff!important}
+.grid.free .block{background:#fff!important}
+""";
 }

@@ -185,7 +185,7 @@ public static class L
     public static string AgentWorking => T("Агент работает…", "L'agente lavora…");
     public static string AgentStopped => T("Агент остановлен.", "Agente fermato.");
     public static string AgentModelHint => T("Модель должна поддерживать tool calling — выберите такую в настройках (например, GPT-4.1 или Claude).", "Il modello deve supportare il tool calling — sceglilo nelle impostazioni (es. GPT-4.1 o Claude).");
-    public static string ExportDoneV2 => T("Готово: PDF для печати, лёгкий PDF и PNG в папке export.", "Fatto: PDF per la stampa, PDF leggero e PNG nella cartella export.");
+    public static string ExportDoneV2 => T("Готово: PDF для печати, чёрно-белый PDF для домашнего принтера, лёгкий PDF и PNG в папке export.", "Fatto: PDF per la stampa, PDF in bianco e nero per la stampante di casa, PDF leggero e PNG nella cartella export.");
 
     // Настройки v2
     public static string ImageModel => T("Модель для картинок", "Modello per le immagini");
